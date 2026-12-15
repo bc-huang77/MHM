@@ -10,16 +10,17 @@ export function title(progress: Progress, device: Device) {
   const complete = progress.cleared === rooms.length
   const primary = complete ? '重温试炼' : progress.cleared ? '继续试炼' : '开始试炼'
   return `<div class="title-group">
-      <h1><img class="emblem" src="./assets/ui/emblem.webp" alt="MHM 翔虫试炼"></h1>
+      <h1><img class="emblem" src="./assets/ui/crest.svg" alt="MHM"><span>翔虫试炼</span></h1>
       <div class="brandline"><i></i>MONSTER HUNTER METROID<i></i></div>
       <div class="menu-list">
         ${button('start', 'play', primary)}
+        ${button('battles', 'hunt', '战斗测试')}
         ${button('levels', 'map', '选择关卡')}
         ${button('help', 'book', '操作指南')}
       </div>
     </div>
     <div class="title-hints">${selectHelp(device)}</div>
-    <div class="version">Ver. 0.1.3</div>`
+    <div class="version">Ver. 0.2.4</div>`
 }
 export function levels(progress: Progress, index: number, device: Device) {
   const chapter = chapters[index]
@@ -81,8 +82,8 @@ export function guide(fromPlay: boolean, device: Device) {
     '跳向金纹墙后沿墙缓慢下滑。按跳跃蹬向对面，左右交替上爬。',
     '按方向加疾翔。落地补满翔虫，等待和蹬墙都不恢复。松开方向可以收住惯性。',
     '疾翔时或之后点按虫丝，最多悬停两秒。按跳跃翻身跃出，↓ + 跳跃立即下落。',
-    '金环亮起时点按虫丝开始摆荡。再按虫丝顺势离环，或按跳跃借力高抛。',
-    '只对怪物生效。靠近飞鳐背部再按跳跃，恢复一只翔虫。浮岩可以一直站立。',
+    '藤环亮起时点按虫丝开始摆荡。再按虫丝顺势离环，或按跳跃借力高抛。',
+    '只对怪物生效。靠近飞鳐背部再按跳跃，恢复一只翔虫。喷泉托起的岩石可以一直站立。',
     '第二只翔虫允许空中再次疾翔。松开后重按，每段都能接悬停。',
   ]
   const order = pad ? [0, 2, 1] : [0, 1, 2]
@@ -103,7 +104,7 @@ export function guide(fromPlay: boolean, device: Device) {
 export function intro(sim: Trial, device: Device, practice: boolean) {
   const ch = chapters[sim.room.rank]
   return `<div class="shade"><article class="panel modal unlock">
-    <div class="scene" style="background-image:linear-gradient(0deg,#0f2b37 0%,#0a202459 87%),url('./assets/zones/${ch.art}.webp')">
+    <div class="scene" style="background-image:linear-gradient(0deg,#09132b 0%,#0215370f 87%),url('./assets/zones/${ch.art}.webp')">
       ${img(sim.room.rank === 4 ? 'ring' : sim.room.rank === 5 ? 'ray' : 'bug')}
       <h4>${practice ? '自由试跳' : '能力解锁'}　·　${ch.zone}</h4><h2>${ch.ability}</h2>
     </div>
@@ -130,6 +131,7 @@ export function paused(sim: Trial, practice: boolean, device: Device) {
 }
 
 export function result(sim: Trial, progress: Progress, practice: boolean, best: boolean) {
+  if (sim.room.arena) throw new Error('Expected a traversal result')
   const idx = rooms.indexOf(sim.room)
   const last = idx === rooms.length - 1
   const nextAbility = rooms[idx + 1]?.rank !== sim.room.rank
@@ -153,8 +155,8 @@ export function complete(progress: Progress) {
   const time = rooms.reduce((sum, r) => sum + progress.get(r.id).best, 0)
   return `<div class="shade"><article class="panel modal result finish">
     ${img('bug')}
-    <h4>全章节通关</h4><h2>逐风猎人</h2>${ornament()}
-    <p>你已掌握六项能力，登上风暴之巅。</p>
+    <h4>全章节通关</h4><h2>寻迹猎人</h2>${ornament()}
+    <p>你已掌握六项能力，循着鳞粉抵达蜕变巢穴。</p>
     <div class="totals">${icon('flag')}${progress.cleared} / ${rooms.length}${img('amber')}${progress.amber} / ${rooms.length * 3}</div>
     <p>各关最佳用时合计　${clock(time)}</p>
     <div class="menu-list">${button('levels', 'map', '重温试炼')}${button('home', 'home', '返回标题')}</div>

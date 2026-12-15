@@ -22,3 +22,9 @@ description: "在 MHM 里新增或重排平台试炼，调整落点、墙面、�
 2. 将成功的按键串写入 `src/levels/routes.ts`。以 `node scripts/route.mjs 关卡ID` 确认到达旗线且收集掩码为 7。更新 `tests/rooms.test.ts` 中需要顺序验证的动作组合。
 3. 用 `node scripts/tolerance.mjs 关卡ID --detail` 找出过窄的时机。优先修改这一关的几何、危险物相位或说明。改变全局手感前评估其他关卡。
 4. 执行 `npm run check` 和 `npm run test:browser`，再实际进入本关测试偏早、偏晚和失误重来。检查 H 演示后能回到原来的试跳，未解锁关卡的提前试跳不应写入进度。
+
+## 独立战斗房
+
+战斗测试使用 `src/levels/arenas.ts` 与 `src/combat/demos.ts`，不加入移动试炼的房间表。用 `node scripts/route.mjs B-1` 查看猎人和怪物的位置、体力和动作。`A` 连斩、`B` 盾击、`G` 举盾，`J` 仍为跳跃。用 `node scripts/tolerance.mjs B-2 --detail` 检查连段、反击或疾翔的输入余量。全收集与旗线只适用于移动试炼。
+
+调整形体或动作时核对图集、关节点和攻击预备时间。实机复核翼蛇龙的悬空瞄准、贼龙的扑咬锁向、毒狗龙王的喉袋变化和喷雾范围。确认 H 演示可中断、R 只重开当前房间、两房独立结算，试炼记录保持不变。流程见 [试玩方法](../../../docs/playtest.md)。

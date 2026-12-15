@@ -1,4 +1,6 @@
-import { axis, held, Key } from './input.ts'
+import { axis, combatKeys, held, Key } from './input.ts'
+import { Fight } from '../combat/fight.ts'
+import type { BattleCue } from '../combat/events.ts'
 import { approach, clamp, dist, length } from './math.ts'
 import type { Point } from './math.ts'
 import { Hunter } from '../character/hunter.ts'
@@ -18,10 +20,11 @@ import {
   swingMotion,
 } from '../character/abilities.ts'
 import { at } from '../levels/model.ts'
-import type { Room } from '../levels/model.ts'
+import type { Stage } from '../levels/model.ts'
 
 export type Cue =
   | Contact
+  | BattleCue
   | 'jump'
   | 'slide'
   | 'slope'
@@ -38,12 +41,13 @@ export type Cue =
   | 'win'
   | 'fall'
   | 'hit'
-export type Signal = Point & { type: Cue }
+export type Signal = Point & { type: Cue; amount?: number }
 export type Outcome = 'live' | 'win' | 'fall' | 'hit'
 
 /** No browser clock, storage or RNG enters the simulation. One call equals one tick. */
 export class Trial {
-  readonly room: Room
+  readonly room: Stage
+  readonly fight?: Fight
   readonly p: Hunter
   readonly cooldown: number[]
   readonly surfaces: ContactSurface[]
@@ -54,7 +58,7 @@ export class Trial {
   outcome: Outcome = 'live'
   previous = 0
 
-  constructor(room: Room) {
+  constructor(room: Stage) {
     this.room = room
     this.p = new Hunter(room.spawn, room.rank)
     this.cooldown = (room.monsters ?? []).map(() => 0)
@@ -68,6 +72,7 @@ export class Trial {
     )
     if (this.p.airborne) throw new Error('Unsupported start: ' + room.id)
     this.p.coyote = T.coyote
+    if (room.arena) this.fight = new Fight(room, this.p, this.events)
   }
 
   get time() {
@@ -86,11 +91,24 @@ export class Trial {
 
   step(mask: number) {
     this.events.length = 0
+    if (!this.fight) mask &= ~combatKeys
     if (this.outcome !== 'live' || (!this.ticks && !mask)) return
     this.ticks++
-    const { p, room } = this
     const pressed = mask & ~this.previous
     this.previous = mask
+    if (this.fight) {
+      const motion = this.fight.prepare(mask, pressed)
+      if (!motion) return
+      this.moveHunter(motion.mask, motion.pressed)
+      this.outcome = this.fight.advance()
+    } else {
+      this.moveHunter(mask, pressed)
+      this.resolve()
+    }
+  }
+
+  private moveHunter(mask: number, pressed: number) {
+    const { p, room } = this
     const steer = axis(mask, 'left', 'right')
     const vertical = axis(mask, 'up', 'down')
     const silkPressed = !!(pressed & Key.silk)
@@ -192,7 +210,6 @@ export class Trial {
       p.hangWindow = 0
       p.stride += Math.abs(p.vx) * DT
     }
-    this.resolve()
   }
 
   private suspend() {
@@ -297,6 +314,7 @@ export class Trial {
 
   private resolve() {
     const { p, room } = this
+    if (room.arena) return
     if (p.y > VIEW.h + 48) {
       this.outcome = 'fall'
       this.emit('fall')

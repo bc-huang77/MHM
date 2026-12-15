@@ -8,6 +8,7 @@ import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { rooms } from '../src/levels/index.ts'
 import { routes } from '../src/levels/routes.ts'
+import { combatCheck, combatPad, combatTouch } from './combat-check.mjs'
 import { inputs } from '../src/core/route.ts'
 import { Key } from '../src/core/input.ts'
 import { RATE } from '../src/character/tuning.ts'
@@ -28,6 +29,11 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 page.on('requestfailed', (r) => errors.push(r.url()))
+if (url.startsWith('file:')) {
+  page.on('request', (r) => {
+    if (/^https?:/.test(r.url())) errors.push('Unexpected network request ' + r.url())
+  })
+}
 page.on('console', (msg) => {
   if (msg.type() === 'error') errors.push(msg.text())
 })
@@ -55,6 +61,9 @@ const bindings = Object.entries({
   dash: 'Shift',
   silk: 'KeyE',
   roll: 'KeyQ',
+  slash: 'KeyJ',
+  bash: 'KeyK',
+  guard: 'KeyL',
 })
 let mask = 0
 async function hold(next) {
@@ -66,14 +75,18 @@ async function hold(next) {
 
 async function finish(room) {
   const samples = {
+    '00-1': [110, 264],
     '00-2': [127, 154, 186],
     '01-2': [84, 214, 334],
+    '02-3': [116],
     '03-2': [187],
     '04-1': [150, 203],
     '04-2': [211, 235],
     '04-3': [122, 172, 220, 270],
     '05-1': [146],
     '05-3': [160, 305, 518],
+    '06-2': [122],
+    '06-3': [120, 198, 290],
   }
   let ticks = 0
   for (const block of routes[room.id].split(' ')) {
@@ -224,6 +237,7 @@ async function gamepadCheck() {
   await pad([7], 3, [1, 0])
   assert.doesNotMatch(await page.locator('.instruction').textContent(), /再按离环/)
   assert.equal(await page.locator('.available').count(), 2)
+  await combatPad({ page, pad, act, expect, snapshot })
 }
 
 async function touchCheck() {
@@ -256,6 +270,7 @@ async function touchCheck() {
   if (process.env.MHM_SHOTS) await t.screenshot({ path: dir + '/portrait.png' })
   await t.locator('[data-act="pause"]').tap()
   assert.equal(await t.locator('#mhm-game').getAttribute('data-page'), 'pause')
+  await combatTouch(t, dir, tcdp, finger)
   await t.close()
 }
 
@@ -279,6 +294,7 @@ try {
   await page.locator('[data-page="title"]').waitFor({ state: 'attached' })
   await page.evaluate(() => document.fonts.ready)
   await snapshot('title')
+  await combatCheck({ page, act, hold, press, pump, expect, snapshot })
   await act('help')
   await expect('help')
   await snapshot('manual')

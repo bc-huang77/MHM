@@ -49,6 +49,7 @@ export class Progress {
   }
 
   record(sim: Trial) {
+    if (sim.room.arena) return false
     const row = this.get(sim.room.id)
     row.ticks += sim.ticks
     const best = sim.outcome === 'win' && (!row.best || row.best > sim.ticks)

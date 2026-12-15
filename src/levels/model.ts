@@ -8,13 +8,13 @@ export type Surface = Box & {
   /** A rock deck moves on a continuous path. Its upper edge is one-way. */
   path?: Motion
   bark?: boolean
-  skin?: 'moss' | 'wood' | 'crystal' | 'beam'
+  skin?: 'moss' | 'wood' | 'shale'
 }
 export type Motion = { dx: number; dy: number; period: number; phase: number }
 export type Mobile = Point & { path?: Motion }
 export type Hazard = Mobile & { r: number }
 export type Monster = Mobile & { kind: 'ray' }
-export type Room = {
+type Terrain = {
   id: string
   rank: Rank
   title: string
@@ -22,14 +22,19 @@ export type Room = {
   lesson: string
   tip: string
   spawn: Point
-  exit: Point
   platforms: Surface[]
-  amber: [Point, Point, Point]
   hazards?: Hazard[]
   rings?: Point[]
   monsters?: Monster[]
-  scenery?: (Point & { image: 'tent' | 'sign' | 'crate' | 'lamp'; width: number })[]
 }
+export type Room = Terrain & {
+  arena?: never
+  exit: Point
+  amber: [Point, Point, Point]
+  backdrop?: 'molt'
+}
+export type Arena = Terrain & { arena: 'shower' | 'cistern' }
+export type Stage = Room | Arena
 export const point = (x: number, y: number): Point => ({ x, y })
 export const ground = (x: number, y: number, w: number, h = 798 - y): Surface => ({ x, y, w, h })
 export const bark = (x: number, y: number, w: number, h = 798 - y): Surface => ({

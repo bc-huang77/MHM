@@ -59,7 +59,7 @@ export class Soundtrack {
     osc.stop(t + 0.03 + duration)
   }
 
-  update(rank: number) {
+  update(rank: number, fight = false) {
     const a = this.audio
     if (!a || this.mute || a.state !== 'running') return
     if (this.next < a.currentTime) this.next = a.currentTime
@@ -68,6 +68,10 @@ export class Soundtrack {
     const note = phrases[step >> 4][step % 16]
     const f = 440 * 2 ** ((note - 69 + (rank === 2 || rank === 5 ? -5 : 0)) / 12)
     const delay = this.next - a.currentTime
+    if (fight) {
+      if (!(step % 4)) this.tone(118, 0.34, 0.15, 'sine', delay, 43)
+      if (step % 8 === 3 || step % 8 === 6) this.tone(230, 0.13, 0.076, 'triangle', delay, 67)
+    }
     if (note) {
       this.tone(f, 1.5, 0.051, 'sine', delay, undefined, 0.015)
       this.tone(f * 2.002, 0.75, 0.013, 'triangle', delay)
@@ -77,11 +81,54 @@ export class Soundtrack {
         this.tone(f * 0.75, 3.2, 0.047, 'sine', delay, undefined, 0.26)
       }
     }
-    this.next += rank === 6 ? 0.245 : 0.318
+    this.next += fight ? 0.198 : rank === 6 ? 0.245 : 0.318
   }
   cue(name: Sound) {
     if (!this.audio || this.mute) return
     switch (name) {
+      case 'swingBlade':
+        this.tone(370, 0.105, 0.057, 'triangle', 0, 1310, 0.036)
+        break
+      case 'swingShield':
+        this.tone(146, 0.124, 0.13, 'triangle', 0, 63)
+        break
+      case 'cut':
+      case 'weak':
+        this.tone(340, 0.17, 0.17, 'triangle', 0, 62)
+        this.tone(name === 'weak' ? 1510 : 876, 0.14, 0.094, 'triangle', 0.012, 306)
+        break
+      case 'parry':
+      case 'guard':
+        this.tone(621, 0.18, 0.16, 'triangle', 0, 149)
+        this.tone(1397, 0.51, 0.092, 'sine', 0.012)
+        if (name === 'parry') this.tone(2093, 0.74, 0.1, 'sine', 0.035)
+        break
+      case 'snap':
+      case 'roar':
+        this.tone(89, 0.55, 0.09, 'sawtooth', 0, 206, 0.046)
+        this.tone(135, 0.6, 0.13, 'triangle', 0.12, 47)
+        if (name === 'roar') this.tone(74, 1.3, 0.11, 'sawtooth', 0.2, 37)
+        break
+      case 'screech':
+        this.tone(683, 0.39, 0.079, 'triangle', 0, 266, 0.04)
+        this.tone(828, 0.2, 0.058, 'triangle', 0.093, 412)
+        break
+      case 'venom':
+      case 'burst':
+        this.tone(147, 0.23, 0.089, 'sine', 0, 574)
+        this.tone(327, 0.25, 0.085, 'sine', 0.093, 65)
+        break
+      case 'wound':
+      case 'break':
+      case 'slain':
+      case 'rupture':
+        this.tone(201, 0.36, 0.16, 'triangle', 0, 49)
+        this.tone(167, 0.4, 0.063, 'sawtooth', 0.018, 59)
+        break
+      case 'wave':
+        this.tone(330, 0.42, 0.12)
+        this.tone(494, 0.42, 0.12, 'sine', 0.14)
+        break
       case 'select':
         this.tone(880, 0.11, 0.078)
         break

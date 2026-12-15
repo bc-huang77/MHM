@@ -5,6 +5,7 @@ import { clock } from '../platform/progress.ts'
 import type { Trial } from '../core/trial.ts'
 import type { Device } from '../platform/controls.ts'
 import { icon } from './icons.ts'
+import { BattleHud } from './battles.ts'
 import { gems, img, prompt } from './pieces.ts'
 
 const heldLabels: Record<Action, string> = {
@@ -16,8 +17,12 @@ const heldLabels: Record<Action, string> = {
   dash: '疾翔',
   silk: '虫丝',
   roll: '翻滚',
+  slash: '连斩',
+  bash: '盾击',
+  guard: '举盾',
 }
 export class Hud {
+  private battle?: BattleHud
   private root: HTMLElement
   private picked = -1
   private charges = -1
@@ -31,6 +36,13 @@ export class Hud {
   }
 
   open(sim: Trial, device: Device, practice: boolean, demo: boolean) {
+    if (sim.fight) {
+      this.battle = new BattleHud(this.root, sim.fight, device, demo)
+      this.root.hidden = false
+      this.update(sim)
+      return
+    }
+    this.battle = undefined
     this.demo = demo
     this.instruction = sim.room.lesson
     this.device = device
@@ -56,6 +68,7 @@ export class Hud {
 
   update(sim: Trial) {
     const { p } = sim
+    if (sim.fight) return this.battle!.update(sim.fight, sim.ticks, p.bugs, sim.previous)
     this.clockElement.textContent = clock(sim.ticks)
     const instruction = p.swing
       ? '[silk] 再按离环　·　[jump] 借力高抛'

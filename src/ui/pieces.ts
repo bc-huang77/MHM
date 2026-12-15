@@ -11,6 +11,9 @@ const keys = {
     silk: 'E',
     down: '↓',
     roll: 'Q',
+    slash: 'J',
+    bash: 'K',
+    guard: 'L',
     confirm: '确认',
     select: '↑ ↓',
     back: 'Esc',
@@ -26,6 +29,11 @@ const keys = {
     silk: 'RT',
     down: '↓',
     roll: 'X',
+    slash: 'X',
+    bash: 'Y',
+    guard: 'LT',
+    evade: 'B',
+    wire: 'RB',
     confirm: '确认',
     select: '十字键',
     back: 'B',
@@ -41,6 +49,9 @@ const keys = {
     silk: '虫丝',
     down: '下推',
     roll: '翻滚',
+    slash: '连斩',
+    bash: '盾击',
+    guard: '举盾',
     confirm: '确认',
     select: '轻触',
     back: '返回',
@@ -50,8 +61,12 @@ const keys = {
   },
 }
 export function prompt(text: string, device: Device) {
-  const map: Record<string, string> = keys[device]
-  return text.replace(/\[(\w+)\]/g, (_, key) => `<kbd>${map[key] ?? key}</kbd>`)
+  const map: Record<string, string> = {
+    evade: keys[device].roll,
+    wire: keys[device].dash,
+    ...keys[device],
+  }
+  return text.replace(/\[([\w←→↑↓]+)\]/g, (_, key) => `<kbd>${map[key] ?? key}</kbd>`)
 }
 export function selectHelp(device: Device, chapter = false) {
   if (device === 'touch') return ''
@@ -77,17 +92,8 @@ export function link(action: string, shape: Icon, text: string, nav = true) {
   return `<button class="link" data-act="${action}" ${nav ? 'data-nav' : ''}>${icon(shape)}${text}</button>`
 }
 
-// A cut-metal rim, a pair of inset pins and gold arrowheads are shared by title
-// and parchment overlays. Keep text live for device input and accessibility.
 export function button(act: string, motif: Icon, title: string) {
   return `<button data-nav data-act="${act}" class="banner">
-    <svg class="rim" viewBox="0 0 350 64" preserveAspectRatio="none" aria-hidden="true">
-      <path class="face" d="M2 32 17 18 22 6 67 6 74 3H276L283 6H328L333 18 348 32 333 46 328 58H283L276 61H74L67 58H22L17 46Z"/>
-      <path class="trim" d="M11 32 23 20 26 11H68L75 8H275L282 11H324L327 20 339 32 327 44 324 53H282L275 56H75L68 53H26L23 44Z"/>
-      <path class="etch" d="M17 32 28 22 39 32 28 42ZM311 32 322 22 333 32 322 42Z"/>
-      <path class="inlay" d="M25 32 28 27 31 32 28 37ZM319 32 322 27 325 32 322 37Z"/>
-      <path class="etch" d="M36 24 44 32 36 40M314 24 306 32 314 40M57 13H133M217 13H293"/>
-    </svg>
     <span>${icon(motif)}<strong>${title}</strong></span></button>`
 }
 

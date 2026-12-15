@@ -4,7 +4,7 @@ import { DT, TUNE as T } from './tuning.ts'
 import type { Hunter } from './hunter.ts'
 import { clearLine } from './geometry.ts'
 import { at } from '../levels/model.ts'
-import type { Room } from '../levels/model.ts'
+import type { Stage } from '../levels/model.ts'
 
 export function startDash(p: Hunter, x: number, y: number) {
   if (!x && !y) x = p.face
@@ -20,7 +20,7 @@ export function startDash(p: Hunter, x: number, y: number) {
 
 // Integrate a trapezoidal velocity curve analytically so changing tick rate
 // never changes the requested pull distance.
-function traction(t: number) {
+export function traction(t: number) {
   const u = clamp((t - T.cast) / T.pull, 0, 1)
   if (u < 0.25) return (8 / 3) * u * u
   if (u > 0.75) return 1 - (8 / 3) * (1 - u) ** 2
@@ -48,7 +48,7 @@ export function finishDash(p: Hunter, rank: number) {
   } else if (rank >= 3 && p.airborne) p.hangWindow = T.hangWindow
 }
 
-export function ringInReach(p: Hunter, room: Room): number {
+export function ringInReach(p: Hunter, room: Stage): number {
   if (
     room.rank < 4 ||
     !room.rings ||
@@ -118,7 +118,7 @@ export function release(p: Hunter, jump: boolean) {
   }
 }
 
-export function springInReach(p: Hunter, room: Room, time: number, cooldown: number[]) {
+export function springInReach(p: Hunter, room: Stage, time: number, cooldown: number[]) {
   if (room.rank < 5 || !room.monsters || p.grounded) return -1
   let best = -1,
     range: number = T.springRange

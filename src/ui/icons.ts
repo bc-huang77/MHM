@@ -1,5 +1,8 @@
 // A tiny, device-independent icon set. All line icons use the same 24-unit grid.
 const shapes = {
+  hunt: '<path d="M3 4q6 0 14 11l-4-1 2 4Q6 8 3 4ZM21 4q-5 0-9 6m-3 3-4 5 4-2M4 20l3-3m13 3-4-4m-2 3 5-5M5 14l5 5" />',
+  crest: '<path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5ZM8 8l4 3 4-3m-4 3v6"/>',
+  claw: '<path d="m6 21 3-10 6-8-3 10-6 8Zm-4-5 2-9 5-5-3 8-4 6Zm11 6 4-10 5-6-3 9-6 7Z" fill="currentColor" stroke-width="1"/>',
   play: '<path d="M7 4.3 20 12 7 19.7z" fill="currentColor"/>',
   flag: '<path d="M5 21V4m0 1c4-5 8 4 15-1v11c-6 5-10-4-15 0"/>',
   map: '<path d="M2 6 8.5 3l7 3L22 3v15l-6.5 3-7-3L2 21ZM8.5 3v15m7-12v15"/>',

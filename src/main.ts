@@ -3,6 +3,8 @@ import { Trial } from './core/trial.ts'
 import { inputs } from './core/route.ts'
 import { seeded } from './core/math.ts'
 import { chapters, rooms } from './levels/index.ts'
+import { arenas } from './levels/arenas.ts'
+import { battles as combatDemos } from './combat/demos.ts'
 import { routes } from './levels/routes.ts'
 import { Soundtrack } from './platform/audio.ts'
 import { Controls } from './platform/controls.ts'
@@ -14,8 +16,10 @@ import { World } from './render/world.ts'
 import { Hud } from './ui/hud.ts'
 import { tool, prompt } from './ui/pieces.ts'
 import * as menus from './ui/menus.ts'
+import * as battles from './ui/battles.ts'
 
-type Page = 'title' | 'levels' | 'help' | 'intro' | 'play' | 'pause' | 'result' | 'complete' | 'demo'
+type Page =
+  'title' | 'levels' | 'help' | 'intro' | 'play' | 'pause' | 'result' | 'complete' | 'demo' | 'battles'
 const element = (id: string) => document.getElementById(id)!
 const root = element('mhm-game')
 const screen = element('screen')
@@ -112,7 +116,7 @@ class Game {
         tool(
           'demo',
           'demo',
-          '路线演示 H',
+          this.sim.fight ? '战斗演示 H' : '路线演示 H',
           '<span>演示</span>' + (device === 'touch' ? '' : prompt('[demo]', device)),
         ) +
         tool('retry', 'retry', '重新挑战 R') +
@@ -139,10 +143,13 @@ class Game {
     this.bank = 0
     root.dataset.page = page
     root.dataset.rank = String(sim.room.rank)
+    root.dataset.battle = sim.room.arena ?? ''
     root.dataset.device = device
     element('notice').classList.remove('show')
     const titleBackdrop =
-      page === 'title' || (this.origin === 'title' && (page === 'levels' || page === 'help'))
+      page === 'title' ||
+      page === 'battles' ||
+      (this.origin === 'title' && (page === 'levels' || page === 'help'))
     element('vista').hidden = !titleBackdrop
     element('dust').hidden = page !== 'title'
     this.hud.hide()
@@ -152,6 +159,9 @@ class Game {
       case 'title':
         html = menus.title(progress, device)
         break
+      case 'battles':
+        html = battles.select(device)
+        break
       case 'levels':
         html = menus.levels(progress, this.chapter, device)
         break
@@ -159,13 +169,15 @@ class Game {
         html = menus.guide(this.origin === 'pause', device)
         break
       case 'pause':
-        html = menus.paused(sim, practice, device)
+        html = sim.fight ? battles.paused(sim.fight, device) : menus.paused(sim, practice, device)
         break
       case 'intro':
         html = menus.intro(sim, device, practice)
         break
       case 'result':
-        html = menus.result(sim, progress, practice, this.best)
+        html = sim.fight
+          ? battles.result(sim.fight, sim.ticks)
+          : menus.result(sim, progress, practice, this.best)
         break
       case 'complete':
         html = menus.complete(progress)
@@ -195,13 +207,13 @@ class Game {
       element('record').textContent = menus.stageRecord(this.progress, idx)
     }
   }
-  private load(index: number, intro = false) {
+  private load(index: number, intro = false, battle = false) {
     this.demo = undefined
-    this.sim = new Trial(rooms[index])
-    this.practice = index > this.progress.current
+    this.sim = new Trial(battle ? arenas[index] : rooms[index])
+    this.practice = !battle && index > this.progress.current
     this.world.reset()
     this.cooldown = 0
-    this.world.draw(this.sim, 0)
+    if (intro) this.world.draw(this.sim, 0)
     this.show(intro ? 'intro' : 'play')
     if (intro) this.audio.cue('unlock')
   }
@@ -233,7 +245,8 @@ class Game {
     if (cmd === 'demo' && (this.page === 'pause' || this.page === 'intro')) this.action('demo')
   }
   private action(name: string) {
-    const index = rooms.indexOf(this.sim.room)
+    const { room, fight } = this.sim
+    const index = room.arena ? arenas.indexOf(room) : rooms.indexOf(room)
     if (name === 'mute') {
       this.progress.muted = !this.progress.muted
       this.progress.save()
@@ -251,6 +264,7 @@ class Game {
     }
     if (this.page === 'play' && this.sim.outcome !== 'live') return
     if (name !== 'retry') this.audio.cue('open')
+    if (name.startsWith('battle-')) return this.load(Number(name.slice(7)), false, true)
     if (name.startsWith('tab-')) {
       this.chapter = Number(name.slice(4))
       return this.show('levels')
@@ -264,6 +278,8 @@ class Game {
       )
     }
     switch (name) {
+      case 'battles':
+        return this.show('battles', this.page === 'title' ? 0 : index)
       case 'start': {
         const start = this.progress.cleared === rooms.length ? 0 : this.progress.current
         return this.load(start, start > 0 && rooms[start].id.endsWith('-1'))
@@ -285,11 +301,13 @@ class Game {
         this.origin = this.page
         return this.show('help')
       case 'back':
+        if (this.page === 'battles') return this.show('title', 1)
         if (this.page === 'pause' || this.page === 'intro') return this.show('play')
         if (this.page === 'help' || this.page === 'levels') return this.show(this.origin)
         if (this.page === 'result' || this.page === 'complete') return this.show('title')
         return
       case 'retry':
+        if (fight) return this.load(index, false, true)
         if (!this.practice && this.sim.outcome === 'live') this.progress.record(this.sim)
         return this.load(index)
       case 'next':
@@ -302,7 +320,7 @@ class Game {
         if (this.demo) return this.endDemo()
         this.demo = {
           sim: new Trial(this.sim.room),
-          tape: inputs(routes[this.sim.room.id]),
+          tape: inputs((fight ? combatDemos : routes)[this.sim.room.id]),
           origin: this.page,
           wait: 0,
         }
@@ -323,7 +341,7 @@ class Game {
     if (sim.outcome !== 'live') {
       this.cooldown -= dt
       if (this.cooldown <= 0) {
-        if (sim.outcome === 'win') this.show('result')
+        if (sim.outcome === 'win' || sim.room.arena) this.show('result')
         else {
           const row = this.progress.get(sim.room.id)
           this.load(rooms.indexOf(sim.room))
@@ -339,8 +357,8 @@ class Game {
         sim.step(this.controls.sample())
         this.dispatch(sim.events)
         if (sim.outcome !== 'live') {
-          this.cooldown = sim.outcome === 'win' ? 0.56 : 0.32
-          this.best = !practice && this.progress.record(sim)
+          this.cooldown = sim.fight ? 0.55 : sim.outcome === 'win' ? 0.56 : 0.32
+          this.best = !sim.fight && !practice && this.progress.record(sim)
           break
         }
       }
@@ -376,8 +394,15 @@ class Game {
   private frame = (time: number) => {
     const dt = Math.min(0.075, (time - this.previousTime) / 1000)
     this.previousTime = time
-    this.controls.pollPad(this.page === 'play', this.enableAudio)
-    this.audio.update(this.page === 'title' ? 0 : this.sim.room.rank)
+    this.controls.pollPad(
+      this.page === 'play',
+      this.enableAudio,
+      this.page === 'play' && !!this.sim.fight,
+    )
+    this.audio.update(
+      this.page === 'title' ? 0 : this.sim.room.rank,
+      this.page === 'play' && !!this.sim.fight,
+    )
     if (this.page === 'play') this.attempt(dt)
     else if (this.page === 'demo') this.demonstration(dt)
     requestAnimationFrame(this.frame)

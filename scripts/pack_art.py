@@ -1,10 +1,10 @@
-"""Optional art pipeline. Run on exported PNGs, not needed to build or play."""
+"""Legacy v0.1 art pipeline. Run on exported PNGs, not needed to build or play."""
 from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'artifacts/art'
-OUT = ROOT / 'public/assets'
+OUT = ROOT / 'artifacts/legacy'
 
 
 def load(name):

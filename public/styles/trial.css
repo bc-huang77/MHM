@@ -9,13 +9,13 @@
   min-width: 324rem;
   height: 76rem;
   padding: 0 34rem 0 21rem;
-  background: linear-gradient(110deg, #0a1e2efc, #113340ed 89%, #164352bd);
-  clip-path: polygon(0 0, 97% 0, 100% 45%, 98% 69%, 94% 100%, 0 100%);
+  background: linear-gradient(110deg, #040d23f5, #081b37ea 83%, #0a32508a);
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 94% 100%, 0 100%);
   display: flex;
   align-items: center;
   gap: 17rem;
-  border-top: 2rem solid #ebca81;
-  border-bottom: 2rem solid #ebca81;
+  border-top: 2rem solid #5ccedf;
+  border-bottom: 2rem solid #5ccedf;
 }
 .chapter {
   height: 47rem;
@@ -87,9 +87,9 @@
   top: 103rem;
   left: 20rem;
   padding: 5rem 13rem;
-  background: #0b2333df;
-  border: 1rem solid #aea177;
-  border-radius: 8rem;
+  background: #050f29df;
+  border: 1rem solid #3e849c;
+  border-radius: 2rem;
 }
 .charges img {
   width: 45rem;
@@ -112,10 +112,10 @@
   align-items: center;
   justify-content: center;
   color: #fff8e1;
-  background: linear-gradient(100deg, #10293be0, #0a2634f5);
-  border-radius: 25rem;
+  background: linear-gradient(100deg, #05142ae8, #030c23ed);
+  border-radius: 2rem;
   box-shadow:
-    inset 0 0 0 1rem #fad899a3,
+    inset 0 0 0 1rem #61b8cfab,
     0 4rem 10rem #09233643;
 }
 .timer {
@@ -135,7 +135,7 @@
   bottom: 22rem;
   padding: 12rem 28rem;
   white-space: pre;
-  color: #fff1ce;
+  color: #ecf8ff;
   font-size: 18rem;
   font-weight: 600;
   display: block;
@@ -148,7 +148,7 @@
   transform: rotate(45deg);
   height: 8rem;
   width: 8rem;
-  background: #ffe099;
+  background: #7bfcff;
 }
 .instruction:after {
   margin: 0 0 1rem 14rem;

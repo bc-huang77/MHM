@@ -1,24 +1,12 @@
 // Paths relative to index.html work both over HTTP and in the offline build.
 const folders = {
-  ui: ['emblem', 'title'],
-  hunter: ['poses'],
-  objects: ['amber', 'flag', 'sign', 'bug', 'ring', 'ray', 'thorn'],
-  plants: [
-    'fern',
-    'flower',
-    'rock',
-    'ivy',
-    'bloom',
-    'bell',
-    'fungus',
-    'quartz',
-    'violet',
-    'crate',
-    'lamp',
-    'tent',
-  ],
-  terrain: ['moss', 'wood', 'crystal', 'beam'],
-  zones: ['canopy', 'roots', 'nest', 'falls', 'mine', 'hollow', 'veil'],
+  ui: ['title', 'crest'],
+  hunter: ['poses', 'strikes', 'arcs'],
+  beasts: ['wroggi', 'remobra', 'jagras', 'miasma'],
+  objects: ['amber', 'flag', 'bug', 'ring', 'ray', 'thorn'],
+  plants: ['fern', 'flower', 'rock', 'ivy', 'bloom', 'bell', 'fungus'],
+  terrain: ['moss', 'wood', 'shale'],
+  zones: ['canopy', 'roots', 'nest', 'falls', 'ravine', 'hollow', 'veil', 'molt', 'shower', 'cistern'],
 } as const
 export type Sprite = (typeof folders)[keyof typeof folders][number]
 export type Art = Record<Sprite, HTMLImageElement>
@@ -30,11 +18,11 @@ export async function loadArt() {
     Object.entries(folders).flatMap(([folder, names]) =>
       names.map(async (name) => {
         const img = new Image()
-        img.src = `assets/${folder}/${name}.webp`
+        img.src = `assets/${folder}/${name}.${name === 'poses' ? 'png' : name === 'crest' ? 'svg' : 'webp'}`
         try {
           await img.decode()
         } catch {
-          throw new Error(`无法读取 assets/${folder}/${name}.webp`)
+          throw new Error(`无法读取 ${img.src}`)
         }
         art[name] = img
       }),

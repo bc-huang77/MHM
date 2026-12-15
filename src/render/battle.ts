@@ -1,0 +1,423 @@
+import type { Hunter } from '../character/hunter.ts'
+import { clamp, TAU, type Point } from '../core/math.ts'
+import type { Signal } from '../core/trial.ts'
+import { floor } from '../levels/arenas.ts'
+import { frameOf, sheets } from '../combat/atlas.ts'
+import type { Beast } from '../combat/enemies.ts'
+import type { Fight } from '../combat/fight.ts'
+import { drift, plume, radius } from '../combat/venom.ts'
+import { exhaleTick } from '../combat/enemies.ts'
+import { hunter } from './actor.ts'
+import { halo, path, type Context, type Art } from './assets.ts'
+import type { Effects } from './effects.ts'
+import { ArenaCamera, ripple, shelf, splashes } from './arena.ts'
+
+const { cos, sin, PI } = Math
+
+function warn(c: Context, x: number, r: number, u: number, toxic = false) {
+  const color = toxic ? '#fe8fff' : '#ffb166'
+  ripple(c, x, floor, r, toxic ? '#41184bbb' : '#731f379a')
+  c.save()
+  c.translate(x, floor - 1)
+  c.scale(1, 0.18)
+  for (const radius of [r, r * u]) {
+    c.beginPath()
+    c.arc(0, 0, Math.max(0, radius), 0, TAU)
+    c.strokeStyle = color
+    c.lineWidth = 6
+    c.stroke()
+  }
+  c.restore()
+  c.fillStyle = color
+  c.fillRect(x - r - 1, floor - 10, 3, 16)
+  c.fillRect(x + r - 1, floor - 10, 3, 16)
+}
+
+function smoke(
+  c: Context,
+  art: Art,
+  x: number,
+  y: number,
+  r: number,
+  h: number,
+  t: number,
+  opacity: number,
+) {
+  const i = Math.floor(t * 14) % 16
+  c.save()
+  c.globalAlpha = opacity
+  c.drawImage(art.miasma, 160 * (i % 4), 88 * Math.floor(i / 4), 160, 88, x - r, y - h, r * 2, h * 2)
+  c.restore()
+}
+
+function venom(c: Context, art: Art, f: Fight, t: number) {
+  const b = f.boss
+  if (b?.attack === 'spit' && (b.phase === 'wind' || (b.phase === 'strike' && b.age < exhaleTick))) {
+    const p = b.mouth
+    warn(c, b.target, radius, b.phase === 'wind' ? b.fraction : 1, true)
+    // Keep the throat visible as pressure builds. Only wisps escape from the nostrils.
+    for (let i = 0; i < 3; i++) {
+      const u = (t * 1.6 + i / 3) % 1
+      const r = 6 + u * 19
+      smoke(
+        c,
+        art,
+        p.x + b.face * (4 + u * 16),
+        p.y - u * 37,
+        r,
+        r * 0.94,
+        t + 0.34 * i,
+        b.pressure * (1 - u),
+      )
+    }
+  }
+  for (const fog of f.mist) {
+    const g = plume(fog)
+    const fade = clamp((fog.duration - fog.age) / 42, 0, 1)
+    const stream = clamp((drift + 9 - fog.age) / 16, 0, 1)
+    if (stream) {
+      for (let i = 0; i < 6; i++) {
+        const u = (i + 1) / 6,
+          r = 18 + 24 * u
+        const a = b?.phase === 'strike' && b.attack === 'spit' ? b.mouth : fog.origin
+        smoke(
+          c,
+          art,
+          a.x + (g.x - a.x) * u,
+          a.y + (g.y - a.y) * u - 6 * sin(u * PI),
+          r,
+          r * 0.6,
+          t + i * 0.26,
+          stream * 0.76,
+        )
+      }
+    }
+    ripple(c, g.x, floor, g.r, '#632292', 0.56 * fade)
+    smoke(c, art, g.x, g.y, g.r * 1.25, g.h * 1.32, t, 0.95 * fade)
+    for (let j = 0; j < 12; j++) {
+      const u = (t * 1.26 + j * 0.77) % 1
+      const x = Math.round(g.x + 0.93 * g.r * cos(2.38 * j + 0.31 * u))
+      const y = Math.round(g.y + g.h * (0.83 - u * 2.1))
+      c.globalAlpha = fade * (1 - u)
+      c.fillStyle = j % 3 ? '#ffcaf6' : '#eb91ff'
+      c.fillRect(x, y, 2 + (j % 3), 2 + (j % 3))
+    }
+    c.globalAlpha = 1
+  }
+  for (const s of f.darts) {
+    const color = s.returned ? '#89fff0' : '#ffc1fb'
+    for (let i = 6; i >= 0; i--) {
+      const x = s.x - i * s.vx * 0.014,
+        y = s.y - i * s.vy * 0.014
+      if (!i) halo(c, x, y, 36, s.returned ? '#5affd9b5' : '#da51ffcf')
+      c.fillStyle = i ? (s.returned ? '#67ffda80' : '#e585f680') : '#321440'
+      c.beginPath()
+      c.arc(x, y, 11 - i * 1.52, 0, TAU)
+      c.fill()
+    }
+    c.strokeStyle = color
+    c.lineWidth = 2.5
+    c.stroke()
+    c.fillStyle = color
+    c.fillRect(s.x - 5, s.y - 5, 6, 5)
+  }
+}
+
+function telegraph(c: Context, e: Beast, t: number) {
+  const { x, face, fraction: u } = e
+  if (e.phase === 'wind' && e.attack !== 'spit') {
+    const missile = e.attack === 'dart'
+    if (e.attack === 'spin') {
+      const tail = e.tail
+      halo(c, tail.x, tail.y, 60, '#ff9c43d3')
+      warn(c, e.x, 279, u)
+    } else {
+      const start = missile ? e.mouth : { x, y: floor - 4 }
+      const end = missile ? e.aimY : floor - 4
+      c.save()
+      c.strokeStyle = missile ? '#ffd3fc' : '#ffdd9c'
+      c.shadowColor = missile ? '#691c99' : '#862414'
+      c.shadowBlur = 3
+      c.lineWidth = 2.3
+      c.setLineDash([6, 9])
+      path(c, [
+        [start.x, start.y],
+        [e.target, end],
+      ])
+      c.stroke()
+      c.setLineDash([])
+      if (missile) {
+        c.beginPath()
+        c.arc(e.target, end, 20 - u * 11, 0, TAU)
+        c.stroke()
+      } else {
+        const dx = e.target - 10 * face
+        path(c, [
+          [dx, end - 7],
+          [e.target + 2 * face, end],
+          [dx, end + 7],
+        ])
+        c.lineWidth = 4
+        c.stroke()
+      }
+      c.restore()
+    }
+    const p = e.attack === 'tackle' ? e.shoulder : e.mouth
+    halo(c, p.x, p.y, 48 + u * 15, missile ? '#d442ffce' : '#ff5e28a6')
+    for (let i = 0; i < 11; i++) {
+      const q = (t * 2 + i * 0.43) % 1,
+        a = i * 2.29,
+        r = (1 - q) * 58
+      c.fillStyle = missile ? '#ffd0ff' : '#ffe8ae'
+      c.fillRect(Math.round(p.x + r * cos(a)), Math.round(p.y + r * sin(a)), 3, 3)
+    }
+  }
+  if (e.attack === 'spin' && e.phase === 'strike' && u > 0.25 && u < 0.79) {
+    c.save()
+    c.translate(e.x, e.y - 64)
+    c.scale(e.face, 0.2)
+    c.lineWidth = 11
+    c.strokeStyle = '#ffe391bf'
+    c.beginPath()
+    c.arc(0, 0, 275, PI * (2 * u - 1.5), PI * (2 * u - 0.84))
+    c.stroke()
+    c.restore()
+  }
+}
+
+function drawBeast(c: Context, art: Art, e: Beast, t: number) {
+  if (!e.hp && e.age >= e.duration && !e.boss) return
+  const s = sheets[e.kind]
+  const frame = e.clock ? e.frame : frameOf(e.kind, 'idle', (t / (e.flying ? 0.41 : 1.3)) % 1)
+  const x = Math.round(e.x),
+    y = Math.round(e.y)
+  c.save()
+  if (!e.hp) c.globalAlpha = 1 - e.fraction * (e.boss ? 0.27 : 1)
+  const anchor = e.flying ? e.y + 22 : e.y
+  const a = clamp(1 - (floor - anchor) / 211, 0.32, 1)
+  ripple(c, x, floor + 1, (e.boss ? 119 : 58) * a, '#071126', 0.47 * a)
+  if (e.boss) ripple(c, x - 6 * e.face, floor + 1, 54 * a, '#050e21', 0.48 * a)
+  if (e.phase === 'roar') halo(c, x, y - 110, 246, '#ff6942bd')
+  c.save()
+  c.translate(x, y)
+  c.scale(e.face, 1)
+  c.imageSmoothingEnabled = false
+  if (e.flash > 0) c.filter = e.flash > 5 ? 'brightness(2.7) saturate(.7)' : 'brightness(1.35)'
+  else if (e.enraged) c.filter = 'saturate(1.3) contrast(1.08)'
+  c.shadowColor = '#07112477'
+  c.shadowBlur = 4
+  c.shadowOffsetY = 3
+  c.drawImage(
+    art[e.kind],
+    s.w * (frame % s.columns),
+    s.h * Math.floor(frame / s.columns),
+    s.w,
+    s.h,
+    -s.x,
+    -s.y,
+    s.w / s.ratio,
+    s.h / s.ratio,
+  )
+  c.restore()
+  if (e.hp && !e.boss) {
+    const height = e.flying ? 148 : 108
+    const ux = x - 30,
+      uy = y - height
+    if (e.hp < e.maxHp) {
+      c.fillStyle = '#071326e0'
+      c.fillRect(ux - 2, uy - 2, 64, 8)
+      c.fillStyle = '#ffad6e'
+      c.fillRect(ux, uy, Math.round((60 * e.hp) / e.maxHp), 4)
+    }
+  }
+  if (e.phase === 'wind' && e.attack !== 'spit') {
+    const origin = e.attack === 'tackle' ? e.shoulder : e.attack === 'spin' ? e.tail : e.mouth
+    const radius = 5 + e.fraction * 12
+    const tone = e.attack === 'dart' ? '#ffd3ff' : '#ffecac'
+    halo(c, origin.x, origin.y, radius * 2.6, e.attack === 'dart' ? '#df7dffee' : '#ff5926cc')
+    if (e.fraction > 0.72) {
+      c.save()
+      c.translate(origin.x, origin.y)
+      c.rotate(t * 2)
+      path(
+        c,
+        [
+          [0, -radius * 1.44],
+          [3, -3],
+          [radius, 0],
+          [3, 3],
+          [0, radius * 1.44],
+          [-3, 3],
+          [-radius, 0],
+          [-3, -3],
+        ],
+        true,
+      )
+      c.fillStyle = tone
+      c.fill()
+      c.restore()
+    }
+  }
+  if (e.phase === 'break') {
+    const p = e.boss ? e.head : { x, y: y - (e.flying ? 0 : 40) }
+    c.fillStyle = '#fff39e'
+    for (let i = 0; i < 3; i++) {
+      const a = t * 6 + (i * TAU) / 3
+      c.fillRect(p.x + 29 * cos(a), p.y - 54 + 5 * sin(a), 6, 6)
+    }
+  }
+  c.restore()
+}
+
+function fighter(c: Context, art: Art, p: Hunter, f: Fight, t: number, movingFrame: number) {
+  const { action, guard, hurt, invincible } = f
+  const fallen = f.life === 0
+  const pose = fallen
+    ? 72
+    : hurt
+      ? hurt > 16
+        ? 142
+        : 143
+      : guard
+        ? guard < 5
+          ? 131
+          : guard < 11
+            ? 132
+            : 133
+        : action?.frame
+  c.save()
+  if (invincible && !fallen && Math.floor(invincible / 7) % 2 === 1) c.globalAlpha = 0.69
+  if (f.poison && !fallen) halo(c, p.x, p.y - 24, 65, '#dd41ffae')
+  if (f.dodging) halo(c, p.x, p.y - 17, 49, '#62fff799')
+  if (pose === undefined) {
+    hunter(c, art, p, t, movingFrame)
+  } else {
+    if (p.grounded) ripple(c, p.x, p.y + 2, 30, '#0b1a29b5')
+    const behind = pose >= 134 && pose <= 139
+    c.translate(Math.round(p.x), Math.round(p.y))
+    c.scale(1.375 * p.face, 1.375)
+    if (fallen) c.rotate(0.08)
+    if (guard) halo(c, 21, -28, 35, f.perfect ? '#ffdd8999' : '#75ebff77')
+    const layer = (image: HTMLImageElement) =>
+      c.drawImage(image, 192 * (pose % 12), 152 * Math.floor(pose / 12), 192, 152, -80, -132, 192, 152)
+    if (behind) layer(art.arcs)
+    c.shadowColor = '#031023bb'
+    c.shadowBlur = 5
+    c.shadowOffsetY = 2
+    if (hurt > 21 && !fallen) c.filter = 'brightness(1.7)'
+    layer(art.strikes)
+    c.shadowBlur = 0
+    c.shadowOffsetY = 0
+    if (!behind && !fallen) layer(art.arcs)
+  }
+  c.restore()
+}
+
+type Label = Point & { age: number; value: string; color: string; size: number }
+
+export class BattleScene {
+  private camera = new ArenaCamera()
+  private ground: HTMLCanvasElement
+  private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  private shake = 0
+  private hit = 0
+  private labels: Label[] = []
+  private idle = 0
+  constructor(art: Art, f: Fight) {
+    this.ground = shelf(art, f.isBoss)
+  }
+
+  signal(e: Signal) {
+    const { type, x, y } = e
+    const player = type === 'venom' || type === 'wound' || type === 'guard'
+    if (type === 'wound') this.hit = 0.24
+    if (e.amount !== undefined || type === 'parry' || type === 'break' || type === 'rupture') {
+      const weak = type === 'weak'
+      const value =
+        type === 'parry'
+          ? '反击'
+          : type === 'rupture'
+            ? '毒袋受损'
+            : type === 'break'
+              ? '失衡'
+              : (player ? '−' : '') + e.amount
+      const color =
+        type === 'venom'
+          ? '#ffd2ff'
+          : type === 'parry'
+            ? '#95fff3'
+            : player
+              ? '#ffac91'
+              : weak || type === 'break'
+                ? '#ffe485'
+                : '#fffef1'
+      const size = weak || type === 'parry' ? 28 : 22
+      let labelY = y - (player ? 47 : type === 'break' ? 42 : 27)
+      for (const existing of this.labels) {
+        const other = existing.y - 90 * existing.age
+        if (
+          Math.abs(existing.x - x) < (value.length > 2 ? 90 : 44) &&
+          Math.abs(labelY - other) < size + 5
+        )
+          labelY = other - size - 6
+      }
+      this.labels.push({
+        x,
+        y: labelY,
+        value,
+        color,
+        size,
+        age: 0,
+      })
+    }
+    if (this.reduced) return
+    if (type === 'wound' || type === 'parry' || type === 'slain') this.shake = 5.2
+    else if (type === 'weak' || type === 'break' || type === 'roar') this.shake = 3.4
+    else if (type === 'cut') this.shake = Math.max(this.shake, 1.75)
+  }
+
+  draw(c: Context, art: Art, f: Fight, p: Hunter, dt: number, frame: number, effects: Effects) {
+    const cam = this.camera
+    cam.track(f, p, dt)
+    this.idle += dt
+    const t = this.idle
+    cam.background(c, art, f, t)
+    c.save()
+    this.shake *= Math.exp(-dt * 18)
+    cam.enter(c, { x: sin(t * 133) * this.shake, y: cos(t * 84) * this.shake * 0.76 })
+    c.drawImage(this.ground, -260, floor - 80)
+    splashes(c, t, f.isBoss)
+    for (const e of f.enemies) telegraph(c, e, t)
+    for (const e of f.enemies) drawBeast(c, art, e, t)
+    venom(c, art, f, t)
+    fighter(c, art, p, f, t, frame)
+    effects.draw(c, dt)
+    c.textAlign = 'center'
+    c.lineJoin = 'round'
+    for (const v of this.labels) {
+      const u = v.age / 0.67
+      c.globalAlpha = clamp(3 - 3 * u, 0, 1)
+      c.fillStyle = v.color
+      c.strokeStyle = '#11132b'
+      c.lineWidth = 4
+      c.font =
+        '900 ' + Math.round(v.size * (1 + Math.max(0, 0.28 - u))) + 'px "Microsoft YaHei UI", sans-serif'
+      const y = Math.round(v.y - 61 * u + 13 * u * u)
+      c.strokeText(v.value, v.x, y)
+      c.fillText(v.value, v.x, y)
+      v.age += dt
+    }
+    this.labels = this.labels.filter((v) => v.age < 0.67)
+    c.restore()
+    if (this.hit > 0) {
+      this.hit = Math.max(0, this.hit - dt)
+      const g = c.createRadialGradient(640, 360, 200, 640, 360, 731)
+      g.addColorStop(0, '#e7254100')
+      g.addColorStop(1, '#e72541a1')
+      c.globalAlpha = this.hit * 3
+      c.fillStyle = g
+      c.fillRect(0, 0, 1280, 720)
+      c.globalAlpha = 1
+    }
+  }
+}

@@ -1,13 +1,13 @@
 import { ground as g, point as p, thorn } from './model.ts'
 import type { Room } from './model.ts'
 
-export const mine: Room[] = [
+export const ravine: Room[] = [
   {
     id: '04-1',
     rank: 4,
-    title: '金环初荡',
+    title: '藤环初荡',
     lesson: '起跳后点按 [silk] 挂环　·　向右摆至上升段再按一次',
-    tip: '向右跳离边缘，金环亮起时点按虫丝。松开按键后继续向右摆。过了最低点，开始升高时再按一次虫丝离环。',
+    tip: '向右跳离边缘，藤环亮起时点按虫丝。松开按键后继续向右摆。过了最低点，开始升高时再按一次虫丝离环。',
     spawn: p(97, 419),
     exit: p(1172, 437),
     platforms: [g(0, 419, 245), g(873, 437, 407)],
@@ -17,7 +17,7 @@ export const mine: Room[] = [
   {
     id: '04-2',
     rank: 4,
-    title: '横梁之下',
+    title: '垂藤之下',
     lesson: '沿弧线绕过刺球　·　摆荡中按 [jump] 借势高抛',
     tip: '在右边缘起跳，过了最高点再点按虫丝挂环，垂得更低才能绕开刺球。右摆上升时按跳跃离环，再斜上疾翔。',
     spawn: p(80, 396),
@@ -31,8 +31,8 @@ export const mine: Room[] = [
     id: '04-3',
     rank: 4,
     title: '双环飞渡',
-    lesson: '点按 [silk] 挂环，再按离环　·　下个金环亮起时再点按',
-    tip: '第一段摆到上升时再按虫丝离环。等第二个金环亮起，重新点按挂环。第二次离环后还能使用疾翔。',
+    lesson: '点按 [silk] 挂环，再按离环　·　下个藤环亮起时再点按',
+    tip: '第一段摆到上升时再按虫丝离环。等第二个藤环亮起，重新点按挂环。第二次离环后还能使用疾翔。',
     spawn: p(70, 451),
     exit: p(1194, 370),
     platforms: [g(0, 451, 180), g(1098, 370, 182)],

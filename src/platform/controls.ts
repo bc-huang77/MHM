@@ -22,6 +22,9 @@ const bindings: Record<string, Action> = {
   KeyE: 'silk',
   KeyV: 'roll',
   KeyQ: 'roll',
+  KeyJ: 'slash',
+  KeyK: 'bash',
+  KeyL: 'guard',
 }
 const commands: Record<string, Command> = {
   Escape: 'back',
@@ -123,7 +126,7 @@ export class Controls {
     document.querySelector('#stick i')?.removeAttribute('style')
   }
 
-  pollPad(live: boolean, unlock: () => void) {
+  pollPad(live: boolean, unlock: () => void, fighting = false) {
     const pad = navigator.getGamepads?.().find((p) => p?.connected)
     if (!pad) {
       this.pad = this.priorPad = 0
@@ -138,23 +141,26 @@ export class Controls {
       (b(12) || ay < -0.42 ? Key.up : 0) |
       (b(13) || ay > 0.42 ? Key.down : 0) |
       (b(0) ? Key.jump : 0) |
-      (b(1) || b(5) ? Key.dash : 0) |
-      (b(3) || b(7) ? Key.silk : 0) |
-      (b(2) ? Key.roll : 0)
+      (b(5) || (!fighting && b(1)) ? Key.dash : 0) |
+      (b(7) || (!fighting && b(3)) ? Key.silk : 0) |
+      (b(fighting ? 1 : 2) ? Key.roll : 0) |
+      (fighting && b(2) ? Key.slash : 0) |
+      (fighting && b(3) ? Key.bash : 0) |
+      (fighting && b(6) ? Key.guard : 0)
     this.pad = mask
-    if (b(9)) mask |= 256
-    if (b(8)) mask |= 512
-    if (b(4)) mask |= 1024
+    if (b(9)) mask |= 2048
+    if (b(8)) mask |= 4096
+    if (b(4)) mask |= 8192
     const fresh = mask & ~this.priorPad
     this.priorPad = mask
     this.blocked &= this.bits()
     if (!fresh) return
-    this.taps |= fresh & 255
+    this.taps |= fresh & this.pad
     unlock()
     this.choose('pad')
-    if (fresh & 256) this.send('pause')
-    else if (fresh & 512) this.send('retry')
-    else if (fresh & 1024) this.send('demo')
+    if (fresh & 2048) this.send('pause')
+    else if (fresh & 4096) this.send('retry')
+    else if (fresh & 8192) this.send('demo')
     else if (!live) {
       if (fresh & Key.up) this.send('prev')
       if (fresh & Key.down) this.send('next')

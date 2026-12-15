@@ -11,11 +11,14 @@ const buttons: Record<string, number> = {
   X: Key.dash,
   C: Key.silk,
   V: Key.roll,
+  A: Key.slash,
+  B: Key.bash,
+  G: Key.guard,
   _: 0,
 }
 export function* inputs(route: string) {
   for (const block of route.trim().split(/\s+/)) {
-    const fields = /^([LRUDJXCV_]+)([1-9]\d*)$/.exec(block)
+    const fields = /^([LRUDJXCVABG_]+)([1-9]\d*)$/.exec(block)
     if (!fields || +fields[2] > 7200) throw new Error('Invalid input block: ' + block)
     let mask = 0
     for (const code of fields[1]) mask |= buttons[code]

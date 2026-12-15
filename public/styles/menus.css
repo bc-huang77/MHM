@@ -1,13 +1,13 @@
 .title-group {
   position: absolute;
-  top: 58rem;
-  left: 36rem;
+  top: 77rem;
+  left: 51rem;
   width: 466rem;
   text-align: center;
   animation: enter 0.35s ease-out both;
 }
 .emblem {
-  width: 437rem;
+  width: 393rem;
   margin: auto;
   filter: drop-shadow(0 6rem 5rem #001524aa);
 }
@@ -19,10 +19,10 @@
   font:
     700 13.2rem/22rem Georgia,
     serif;
-  letter-spacing: 2.4rem;
-  color: #fff2c5;
+  letter-spacing: 2.8rem;
+  color: #addae8;
   text-shadow: 0 1rem 4rem black;
-  margin: 4rem auto 31rem;
+  margin: 13rem auto 40rem;
 }
 .brandline i {
   height: 1.5rem;
@@ -49,105 +49,73 @@
   justify-items: center;
   gap: 9rem;
 }
+
+.title-group h1 span {
+  display: block;
+  color: #ffedbb;
+  font: 900 39rem/1.25 var(--serif);
+  letter-spacing: 17rem;
+  padding-left: 17rem;
+  text-shadow:
+    0 2rem 4rem #000,
+    0 0 18rem #2c7da2;
+}
 .banner {
   position: relative;
-  font: 800 24rem/1 var(--serif);
-  letter-spacing: 3rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 304rem;
-  height: 56rem;
-  color: #fff4cd;
-  filter: drop-shadow(0 3rem 3rem #001421a3);
+  width: 320rem;
+  height: 55rem;
+  font: 800 24rem/1 var(--serif);
+  letter-spacing: 5rem;
+  color: #cfe7fc;
+  background: linear-gradient(90deg, transparent, #04132ed6 23%, #04132ed6 77%, transparent);
+  text-shadow: 0 2rem 4rem #010825;
   transition:
-    transform 0.15s ease-out,
-    filter 0.15s ease-out;
-}
-.banner .rim {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  overflow: visible;
-}
-.banner .face {
-  fill: #0b2936f2;
-  stroke: #e7c484;
-  stroke-width: 1.7;
-}
-.banner .trim,
-.banner .etch {
-  fill: none;
-  stroke: #cea969;
-  stroke-width: 1.05;
-}
-.banner .etch {
-  stroke-width: 1.8;
-}
-.banner .inlay {
-  fill: #e5bd77;
+    color 0.14s,
+    transform 0.14s;
 }
 .banner span {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 15rem;
+  gap: 18rem;
 }
 .banner span svg {
-  color: #f3cf86;
-  width: 24rem;
-  height: 24rem;
+  width: 23rem;
+  height: 23rem;
+  color: #8fd8e5;
 }
 .banner strong {
-  font-weight: 900;
   white-space: nowrap;
-  text-shadow: 0 2rem 1rem #051626;
 }
 .banner.selected {
-  color: #fff8d7;
-  transform: scale(1.075);
-  filter: drop-shadow(0 0 6rem #f29f317a) drop-shadow(0 3rem 2rem #33110994);
-}
-.banner.selected .face {
-  fill: #ad3621;
-  stroke: #ffdc7f;
-  stroke-width: 2.4;
-}
-.banner.selected .trim {
-  stroke-width: 1.5;
-  stroke: #ed9c43;
-  fill: #c84624;
-}
-.banner.selected .etch {
-  stroke: #ffdf7b;
-}
-.banner.selected .inlay {
-  fill: #fffbd7;
+  color: #fff4ce;
+  background: linear-gradient(90deg, transparent, #105471e8 23%, #0e4569f5 77%, transparent);
+  border-image: linear-gradient(90deg, transparent, #82effe 28%, #fce6aa 52%, #82effe 72%, transparent) 1;
+  border-block: 2rem solid;
+  transform: scale(1.055);
 }
 .banner.selected span svg {
-  color: #ffe295;
-}
-.banner.selected strong {
-  text-shadow: 0 2rem 2rem #70230d;
+  color: #ffdd90;
 }
 .banner.selected:before,
 .banner.selected:after {
   content: '';
   position: absolute;
-  left: -19rem;
-  top: calc(50% - 9rem);
-  width: 17rem;
-  height: 18rem;
-  clip-path: polygon(0 0, 100% 50%, 0 100%, 24% 50%);
-  background: #ffe59a;
-  filter: drop-shadow(0 0 1rem black);
+  width: 8rem;
+  height: 8rem;
+  background: #ffeeae;
+  left: 12%;
+  transform: rotate(45deg);
+  box-shadow:
+    0 0 0 3rem #0b3050,
+    0 0 0 4rem #8beaf4,
+    0 0 16rem 3rem #29f7ff;
 }
 .banner.selected:after {
   left: auto;
-  right: -19rem;
-  transform: rotate(180deg);
+  right: 12%;
 }
 .title-hints,
 .version {
@@ -190,13 +158,13 @@
 }
 .panel {
   position: relative;
-  background: radial-gradient(ellipse at 46% 0%, #234959, #102e3b 57%, #0b2331);
-  border: 2rem solid #e7c583;
+  background: radial-gradient(ellipse at 46% 0%, #133456, #09132b 57%, #060e20);
+  border: 2rem solid #7dc3d1;
   box-shadow:
-    inset 0 0 0 4rem #0e2532,
-    inset 0 0 0 5rem #b39a69,
+    inset 0 0 0 4rem #060d23,
+    inset 0 0 0 5rem #2f5368,
     0 18rem 64rem #00131fa1;
-  border-radius: 14rem;
+  border-radius: 2rem;
   animation: pop 0.19s ease-out both;
 }
 .panel h2 {
@@ -217,7 +185,7 @@
   font-weight: 700;
   font-size: 17rem;
   padding: 6rem 13rem;
-  border-radius: 6rem;
+  border-radius: 2rem;
 }
 .link svg {
   width: 20rem;
@@ -227,7 +195,7 @@
 .link:hover,
 .link.selected {
   color: #fffde8;
-  background: #365259;
+  background: #224267;
 }
 .ornament {
   display: flex;
@@ -304,7 +272,7 @@
 }
 .unlock .scene {
   height: 189rem;
-  border-radius: 7rem;
+  border-radius: 2rem;
   margin: -10rem -27rem 10rem;
   background-position: center;
   background-size: cover;
@@ -331,8 +299,8 @@
   justify-content: center;
   flex-wrap: wrap;
   padding: 12rem;
-  background: #092231a8;
-  border-radius: 8rem;
+  background: #050d20cb;
+  border-radius: 2rem;
 }
 .unlock .bindings span {
   font-size: 16rem;
@@ -448,9 +416,9 @@
   gap: 17rem;
   padding: 0 18rem;
   height: 56rem;
-  background: #071f3099;
-  border: 1rem solid #4b6e72;
-  border-radius: 6rem;
+  background: #0a1931;
+  border: 1rem solid #334865;
+  border-radius: 2rem;
   color: #e8f2e9;
 }
 .tab span {
@@ -473,15 +441,15 @@
   background: #315d63;
 }
 .tab.chosen {
-  background: linear-gradient(120deg, #f5d79a, #fff2be);
-  color: #392919;
-  border-color: #edd096;
+  background: linear-gradient(120deg, #9eeeee, #d7ffff);
+  color: #081732;
+  border-color: #6ae8ff;
   box-shadow:
-    inset 0 0 0 3rem #f8dfa5,
-    inset 0 0 0 4rem #bc813f;
+    inset 0 0 0 3rem #90dae5,
+    inset 0 0 0 4rem #367988;
 }
 .tab.chosen em {
-  color: #854527;
+  color: #22506a;
 }
 .stages {
   position: relative;
@@ -498,7 +466,7 @@
   padding: 16rem 20rem;
   background-size: cover;
   background-position: 50% 48%;
-  border-radius: 8rem;
+  border-radius: 2rem;
   text-shadow: 0 1rem 4rem #05162d;
   font-size: 17rem;
   box-shadow: inset 0 0 0 1.5rem #fbdeb99c;
@@ -513,9 +481,9 @@
 .stage {
   height: 63rem;
   gap: 16rem;
-  border-radius: 7rem;
-  background: #0b2433;
-  border: 1.5rem solid #668080;
+  border-radius: 2rem;
+  background: #0a1931;
+  border: 1.5rem solid #365671;
   padding: 0 15rem 0 22rem;
   text-align: left;
 }
@@ -548,7 +516,7 @@
 }
 .stage.selected {
   border-color: #ffdc8a;
-  background: linear-gradient(120deg, #3c6258, #154651);
+  background: linear-gradient(120deg, #11415a, #08233c);
   box-shadow:
     inset 0 0 0 2rem #154552,
     inset 0 0 0 3rem #f2d8958c;
@@ -590,9 +558,9 @@
 .controls {
   display: grid;
   grid-template-rows: repeat(10, 1fr);
-  background: #071e2e9c;
+  background: #071129c9;
   border: 1rem solid #5c777c;
-  border-radius: 8rem;
+  border-radius: 2rem;
   overflow: hidden;
 }
 .controls div {
@@ -604,12 +572,12 @@
 }
 .controls div:first-child {
   font-weight: 700;
-  background: #b79258;
+  background: #86c6d4;
   color: #071e2e;
   font-size: 18rem;
 }
 .controls div:nth-child(2n) {
-  background: #254854bd;
+  background: #172e4cbd;
 }
 .abilities {
   display: grid;
@@ -620,7 +588,7 @@
   align-items: center;
   gap: 13rem;
   min-height: 68rem;
-  border-bottom: 1rem solid #466569;
+  border-bottom: 1rem solid #354e68;
 }
 .abilities > div:last-child {
   border: none;

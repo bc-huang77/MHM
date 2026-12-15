@@ -5,6 +5,8 @@ import { inputs } from '../src/core/route.ts'
 import { seeded } from '../src/core/math.ts'
 import { Trial } from '../src/core/trial.ts'
 import { rooms } from '../src/levels/index.ts'
+import { arenas } from '../src/levels/arenas.ts'
+import { battles } from '../src/combat/demos.ts'
 import { routes } from '../src/levels/routes.ts'
 import { RATE } from '../src/character/tuning.ts'
 
@@ -25,9 +27,9 @@ function play(room, actions, times) {
 console.log(
   'Δ input (ms) | ' + bins.map((n) => String((n * 1000) / RATE).padStart(5)).join(' | ') + ' | title',
 )
-for (const [i, room] of rooms.entries()) {
+for (const [i, room] of (id ? [...rooms, ...arenas] : rooms).entries()) {
   if (id && id !== room.id) continue
-  const parts = routes[room.id].split(' ')
+  const parts = (routes[room.id] ?? battles[room.id]).split(' ')
   const frames = parts.map((s) => [...inputs(s)])
   let n = 0
   const times = frames.map((a) => (n += a.length)),

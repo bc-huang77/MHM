@@ -12,10 +12,6 @@ export const canopy: Room[] = [
     exit: p(1178, 451),
     platforms: [g(0, 544, 266), g(370, 488, 181), g(673, 432, 180), g(972, 472, 108), g(1080, 451, 200)],
     amber: [p(318, 432), p(607, 378), p(917, 323)],
-    scenery: [
-      { image: 'tent', x: 15, y: 546, width: 114 },
-      { image: 'sign', x: 207, y: 545, width: 57 },
-    ],
   },
   {
     id: '00-2',

@@ -5,10 +5,10 @@
   font-display: swap;
 }
 :root {
-  --ink: #112b35;
-  --paper: #fff3cd;
-  --gold: #ffdc88;
-  --jade: #7defdc;
+  --ink: #0b142d;
+  --paper: #e3f8ff;
+  --gold: #f4ce8d;
+  --jade: #77f7ff;
   --serif: HunterSerif, 'Songti SC', SimSun, serif;
   --sans: 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', system-ui, sans-serif;
   /* All layout units below refer to a 1280 × 720 safe frame. */
@@ -101,8 +101,8 @@ img {
 }
 #vista {
   background:
-    linear-gradient(90deg, #0419264f 0%, #06253247 21%, #07364600 45%),
-    linear-gradient(0deg, rgba(1, 16, 27, 0.45), transparent 14%),
+    linear-gradient(90deg, #030d24ed 0%, #03102ca6 22%, #05233b00 59%),
+    linear-gradient(0deg, rgba(1, 9, 26, 0.89), transparent 14%),
     url('../assets/ui/title.webp') center/cover;
 }
 #dust {
@@ -112,20 +112,20 @@ img {
 #dust i {
   position: absolute;
   border-radius: 100%;
-  background: #fff9b9;
-  box-shadow: 0 0 6rem 2rem #ffd36e7d;
+  background: #aefff8;
+  box-shadow: 0 0 6rem 2rem #50edffbf;
   animation: drift linear infinite;
 }
 #dust b {
   position: absolute;
-  left: 38.7%;
-  top: 36%;
+  left: 21.7%;
+  top: 20%;
   width: 10rem;
   height: 10rem;
   border-radius: 100%;
   background: #fff9;
   filter: blur(4rem);
-  box-shadow: 0 0 38rem 20rem #ffdf7cb4;
+  box-shadow: 0 0 38rem 20rem #00e3ff8f;
   animation: glow 2.3s infinite alternate;
 }
 @keyframes drift {
@@ -177,15 +177,15 @@ img {
 }
 .tool {
   color: #fff2c4;
-  background: linear-gradient(#173844ea, #081f2fef);
+  background: linear-gradient(#0a1c36df, #040b20e0);
   height: 46rem;
   min-width: 46rem;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7rem;
-  border: 1.5rem solid #f1d899;
-  border-radius: 25rem;
+  border: 1.5rem solid #72c9d995;
+  border-radius: 2rem;
   box-shadow:
     0 3rem 8rem #0a1b2899,
     inset 0 0 0 3rem #12313e,
@@ -193,7 +193,7 @@ img {
   transition:
     background 0.15s,
     transform 0.15s;
-  color: #fff0c3;
+  color: #cbf8ff;
 }
 .tool span {
   font-weight: bold;
@@ -205,7 +205,7 @@ img {
 }
 .tool:hover,
 .tool:focus-visible {
-  background: #2d655f;
+  background: #144762;
   color: #fffce4;
   transform: translateY(-2rem);
 }
@@ -228,10 +228,10 @@ kbd {
   height: 24rem;
   padding: 0 6rem;
   line-height: 1;
-  border-radius: 5rem;
-  background: linear-gradient(#fffce7, #eedbb3);
+  border-radius: 2rem;
+  background: linear-gradient(#eeffff, #aee3ec);
   box-shadow:
-    0 2rem #b79560,
+    0 2rem #489aab,
     0 3rem 3rem #03151c57;
   color: #1d3540;
   text-shadow: none;

@@ -11,6 +11,7 @@
 
 ## 工作流
 
+- 涉及角色造型、像素画风、场景、精灵图集或动画时，先读 [美术方向与动作交接](docs/art-direction.md)。已选 B 冷光像素和 06A 单手剑猎人，现有动作仍待重做。可用时加载 `$mhm-art-lab`；本机素材入口为仓库根目录的 `../output/MHM-art-studies/B-01/START.md`。这些参考不属于运行依赖。
 - 新增房间、移动平台或调整教学节奏时看 [.agents/skills/mhm-room-design/SKILL.md](.agents/skills/mhm-room-design/SKILL.md)。
 - 修改动作参数、处理碰撞或翔虫问题时看 [.agents/skills/mhm-movement-lab/SKILL.md](.agents/skills/mhm-movement-lab/SKILL.md)。
 - 项目角色放在 `.codex/agents/`，可按具体任务使用 `mhm_level_designer` 和 `mhm_playtester`。项目技能放在 `.agents/skills/<name>/`。可复用命令集中在 `scripts/`，避免在各技能中复制实现。
