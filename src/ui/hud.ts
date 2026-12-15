@@ -1,0 +1,81 @@
+import { Key } from '../core/input.ts'
+import type { Action } from '../core/input.ts'
+import { chapters } from '../levels/index.ts'
+import { clock } from '../platform/progress.ts'
+import type { Trial } from '../core/trial.ts'
+import type { Device } from '../platform/controls.ts'
+import { icon } from './icons.ts'
+import { gems, img, prompt } from './pieces.ts'
+
+const heldLabels: Record<Action, string> = {
+  left: '←',
+  right: '→',
+  up: '↑',
+  down: '↓',
+  jump: '跳跃',
+  dash: '疾翔',
+  silk: '虫丝',
+  roll: '翻滚',
+}
+export class Hud {
+  private root: HTMLElement
+  private picked = -1
+  private charges = -1
+  private keys = -1
+  private demo = false
+  private device: Device = 'keys'
+  private clockElement!: HTMLElement
+  constructor(root: HTMLElement) {
+    this.root = root
+  }
+
+  open(sim: Trial, device: Device, practice: boolean, demo: boolean) {
+    this.demo = demo
+    this.device = device
+    this.keys = this.picked = this.charges = -1
+    const { room, p } = sim,
+      chapter = chapters[room.rank]
+    this.root.innerHTML = `<div class="room">
+      <div class="chapter"><strong>${room.id}</strong></div>
+      <div><small>${practice ? '自由试跳　·　' : ''}${chapter.zone}</small><h2>${room.title}</h2></div>
+      <div class="rewards"></div>
+    </div>
+    <div class="timer">${icon('time')}<span></span></div>
+    ${p.capacity ? '<div class="charges"></div>' : ''}
+    ${demo ? '<div class="demo-title">路线演示　× 0.70</div><div class="held-keys"></div>' : ''}
+    <div class="instruction">${prompt(room.lesson, device)}</div>`
+    this.clockElement = this.root.querySelector<HTMLElement>('.timer span')!
+    this.root.hidden = false
+    this.update(sim)
+  }
+  hide() {
+    this.root.hidden = true
+  }
+
+  update(sim: Trial) {
+    const { p } = sim
+    this.clockElement.textContent = clock(sim.ticks)
+    if (sim.picked !== this.picked) {
+      this.picked = sim.picked
+      this.root.querySelector<HTMLElement>('.rewards')!.innerHTML = gems(sim.picked)
+    }
+    if (p.capacity && this.charges !== p.bugs) {
+      this.charges = p.bugs
+      this.root.querySelector<HTMLElement>('.charges')!.innerHTML = Array.from(
+        { length: p.capacity },
+        (_, i) => img('bug', i < p.bugs ? 'available' : 'spent'),
+      ).join('')
+    }
+    if (this.demo && this.keys !== sim.previous) {
+      this.keys = sim.previous
+      const names = Object.keys(Key) as Action[]
+      this.root.querySelector('.held-keys')!.innerHTML = names
+        .filter((k) => Key[k] & this.keys)
+        .map((k) => {
+          const name = heldLabels[k]
+          return name.length > 1 ? prompt('[' + k + '] ', this.device) + name : '<kbd>' + name + '</kbd>'
+        })
+        .join(' ')
+    }
+  }
+}

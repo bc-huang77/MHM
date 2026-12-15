@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#102735" />
+    <meta name="description" content="MHM 翔虫试炼 · 七片生态区域，二十个横版动作试炼。" />
+    <title>MHM · 翔虫试炼</title>
+    <link rel="icon" href="./assets/objects/bug.webp" />
+    <link rel="preload" href="./assets/ui/title.webp" as="image" />
+    <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/menus.css" />
+    <link rel="stylesheet" href="./styles/trial.css" />
+    <script defer src="./mhm.js"></script>
+  </head>
+  <body>
+    <main id="mhm-game" data-page="loading" aria-label="MHM 翔虫试炼">
+      <canvas id="world" width="1280" height="720" aria-label="横版跳跃试炼场"></canvas>
+      <div id="vista" aria-hidden="true"></div>
+      <div id="dust" aria-hidden="true"></div>
+      <div id="hud" hidden></div>
+      <div id="touch" aria-label="触屏操作">
+        <div id="stick"><i></i></div>
+        <button data-hold="jump">跳跃</button>
+        <button data-hold="dash">疾翔</button>
+        <button data-hold="silk">虫丝</button>
+        <button data-hold="roll">翻滚</button>
+      </div>
+      <section id="screen">
+        <div class="loading"><img src="./assets/objects/bug.webp" alt="" />正在准备试炼…</div>
+      </section>
+      <nav id="tools" aria-label="快捷操作"></nav>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <noscript>请启用 JavaScript 后再进入试炼。</noscript>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+/node_modules/
+/dev-output/
+/dist/
+/artifacts/
+/output/
+/.local/
+/.venv/
+/.codex/openai-compatible-imagegen/
+*.log
+*.tsbuildinfo
+.env
+.env.*
+.DS_Store
+Thumbs.db

@@ -1,0 +1,137 @@
+import type { Cue } from '../core/trial.ts'
+
+type Sound = Cue | 'select' | 'open' | 'unlock'
+
+// A soft plucked pentatonic score. Gameplay signals use a separate, brighter register.
+const phrases = [
+  [62, 69, 74, 76, 0, 74, 69, 66, 59, 66, 69, 74, 78, 76, 74, 0],
+  [55, 62, 67, 71, 0, 69, 67, 62, 57, 64, 69, 71, 76, 74, 69, 0],
+  [62, 69, 74, 78, 0, 81, 78, 74, 59, 66, 71, 74, 0, 76, 74, 69],
+  [55, 62, 69, 71, 74, 71, 69, 0, 57, 64, 71, 69, 66, 64, 62, 0],
+]
+export class Soundtrack {
+  private audio?: AudioContext
+  private master?: GainNode
+  private beat = 0
+  private next = 0
+  private mute = false
+
+  activate(mute: boolean) {
+    if (!window.AudioContext) return
+    if (!this.audio) {
+      this.audio = new AudioContext()
+      this.master = this.audio.createGain()
+      this.master.connect(this.audio.destination)
+      this.master.gain.value = mute ? 0 : 0.52
+      this.next = this.audio.currentTime + 0.12
+    }
+    this.mute = mute
+    if (this.audio.state === 'suspended') void this.audio.resume()
+    this.master!.gain.setTargetAtTime(mute ? 0 : 0.52, this.audio.currentTime, 0.025)
+  }
+  visible(show: boolean) {
+    if (!this.audio) return
+    if (!show) void this.audio.suspend()
+    else void this.audio.resume()
+  }
+  private tone(
+    hz: number,
+    duration: number,
+    volume: number,
+    type: OscillatorType = 'sine',
+    offset = 0,
+    to?: number,
+    attack = 0.007,
+  ) {
+    const a = this.audio
+    if (!a || this.mute) return
+    const osc = a.createOscillator(),
+      gain = a.createGain()
+    const t = a.currentTime + offset
+    osc.type = type
+    osc.frequency.setValueAtTime(hz, t)
+    if (to) osc.frequency.exponentialRampToValueAtTime(to, t + duration * 0.75)
+    gain.gain.setValueAtTime(0.00001, t)
+    gain.gain.exponentialRampToValueAtTime(volume, t + attack)
+    gain.gain.exponentialRampToValueAtTime(0.00001, t + duration)
+    osc.connect(gain).connect(this.master!)
+    osc.start(t)
+    osc.stop(t + 0.03 + duration)
+  }
+
+  update(rank: number) {
+    const a = this.audio
+    if (!a || this.mute || a.state !== 'running') return
+    if (this.next < a.currentTime) this.next = a.currentTime
+    if (this.next > a.currentTime + 0.1) return
+    const step = this.beat++ % 64
+    const note = phrases[step >> 4][step % 16]
+    const f = 440 * 2 ** ((note - 69 + (rank === 2 || rank === 5 ? -5 : 0)) / 12)
+    const delay = this.next - a.currentTime
+    if (note) {
+      this.tone(f, 1.5, 0.051, 'sine', delay, undefined, 0.015)
+      this.tone(f * 2.002, 0.75, 0.013, 'triangle', delay)
+      this.tone(f, 1.1, 0.018, 'sine', delay + 0.235)
+      if (!(step % 8)) {
+        this.tone(f * 0.5, 3.8, 0.084, 'sine', delay, undefined, 0.24)
+        this.tone(f * 0.75, 3.2, 0.047, 'sine', delay, undefined, 0.26)
+      }
+    }
+    this.next += rank === 6 ? 0.245 : 0.318
+  }
+  cue(name: Sound) {
+    if (!this.audio || this.mute) return
+    switch (name) {
+      case 'select':
+        this.tone(880, 0.11, 0.078)
+        break
+      case 'open':
+        this.tone(554, 0.22, 0.14)
+        this.tone(830, 0.29, 0.11, 'sine', 0.052)
+        break
+      case 'jump':
+      case 'kick':
+      case 'flip':
+        this.tone(318, 0.19, 0.18, 'triangle', 0, 774)
+        break
+      case 'wall':
+      case 'land':
+      case 'vault':
+      case 'mantle':
+        this.tone(145, 0.115, 0.18, 'triangle', 0, 59)
+        break
+      case 'slide':
+      case 'roll':
+        this.tone(280, 0.26, 0.11, 'triangle', 0, 63)
+        break
+      case 'dash':
+      case 'release':
+        this.tone(995, 0.3, 0.16, 'sine', 0, 179)
+        this.tone(343, 0.21, 0.16, 'triangle', 0, 1455)
+        break
+      case 'swing':
+      case 'hang':
+        this.tone(650, 0.44, 0.105)
+        this.tone(1305, 0.48, 0.095, 'sine', 0.035)
+        break
+      case 'spring':
+        this.tone(210, 0.26, 0.19, 'triangle', 0, 990)
+        this.tone(1350, 0.36, 0.11, 'sine', 0.08)
+        break
+      case 'amber':
+        this.tone(1175, 0.35, 0.13)
+        this.tone(1760, 0.52, 0.1, 'sine', 0.057)
+        break
+      case 'fall':
+      case 'hit':
+        this.tone(310, 0.33, 0.23, 'triangle', 0, 84)
+        this.tone(165, 0.27, 0.13, 'sine', 0.06, 61)
+        break
+      case 'win':
+      case 'unlock':
+        for (const [i, f] of [587, 740, 880, 1175, 1760].entries())
+          this.tone(f, 0.9, 0.15, 'sine', i * 0.082)
+        break
+    }
+  }
+}

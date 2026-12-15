@@ -1,0 +1,4 @@
+interface:
+  display_name: "MHM 关卡设计"
+  short_description: "设计能力试炼房间，标定平台间距并录制可重放的全琥珀路线"
+  default_prompt: "用 $mhm-room-design 设计一间能用角色现有动作通过的 MHM 试炼房间，并实测全收集路线。"

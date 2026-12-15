@@ -1,0 +1,28 @@
+{
+  "name": "mhm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MHM · 翔虫试炼 | Traversal playground",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node scripts/build.mjs --open",
+    "dev": "node scripts/build.mjs --watch",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "check": "npm run typecheck && npm test && npm run build",
+    "test:browser": "node scripts/playtest.mjs",
+    "format": "prettier --write src tests scripts/*.mjs public/index.html public/styles",
+    "format:check": "prettier --check src tests scripts/*.mjs public/index.html public/styles"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}

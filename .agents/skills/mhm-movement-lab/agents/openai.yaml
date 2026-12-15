@@ -1,0 +1,4 @@
+interface:
+  display_name: "MHM 动作实验室"
+  short_description: "调整移动与翔虫规则，测量输入容错并检查旧关卡的动作回归"
+  default_prompt: "用 $mhm-movement-lab 对比本次移动参数变化，检查动作资源、关卡通关和键位容错。"
