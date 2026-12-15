@@ -19,14 +19,18 @@ test('sequential, unique chapters and playable reference for every room', () => 
 
 const target: Cue[] = ['jump', 'wall', 'dash', 'hang', 'swing', 'spring', 'dash']
 const combos: Record<string, Cue[]> = {
-  '00-2': ['slide', 'jump'],
-  '01-2': ['kick', 'kick'],
-  '02-3': ['dash', 'wall'],
+  '00-2': ['slide', 'slope', 'jump'],
+  '01-1': ['wall', 'kick'],
+  '01-2': ['wall', 'kick', 'wall', 'kick', 'wall', 'kick', 'wall', 'kick'],
+  '01-3': ['wall', 'kick', 'wall', 'kick'],
+  '02-3': ['dash', 'wall', 'kick', 'wall', 'kick', 'land', 'dash'],
   '03-3': ['hang', 'flip'],
-  '04-3': ['swing', 'release', 'swing'],
+  '04-1': ['swing', 'release', 'land'],
+  '04-2': ['swing', 'release', 'dash'],
+  '04-3': ['swing', 'release', 'swing', 'release'],
   '05-2': ['dash', 'spring', 'dash', 'spring'],
-  '05-3': ['spring', 'dash', 'spring', 'dash'],
-  '06-2': ['dash', 'hang', 'flip', 'dash', 'wall'],
+  '05-3': ['land', 'jump', 'spring', 'land', 'jump', 'dash'],
+  '06-2': ['dash', 'hang', 'flip', 'dash', 'wall', 'kick', 'wall', 'kick'],
   '06-3': ['swing', 'release', 'spring', 'dash', 'dash'],
 }
 for (const room of rooms) {

@@ -25,12 +25,14 @@ export class Hud {
   private demo = false
   private device: Device = 'keys'
   private clockElement!: HTMLElement
+  private instruction = ''
   constructor(root: HTMLElement) {
     this.root = root
   }
 
   open(sim: Trial, device: Device, practice: boolean, demo: boolean) {
     this.demo = demo
+    this.instruction = sim.room.lesson
     this.device = device
     this.keys = this.picked = this.charges = -1
     const { room, p } = sim,
@@ -55,6 +57,17 @@ export class Hud {
   update(sim: Trial) {
     const { p } = sim
     this.clockElement.textContent = clock(sim.ticks)
+    const instruction = p.swing
+      ? '[silk] 再按离环　·　[jump] 借力高抛'
+      : p.hang > 0
+        ? '[jump] 翻身跃出　·　[down] + [jump] 立即下落'
+        : p.slideGrade
+          ? '已在滑坡，可以松手　·　坡底向前 [jump] 起跳'
+          : sim.room.lesson
+    if (this.instruction !== instruction) {
+      this.instruction = instruction
+      this.root.querySelector('.instruction')!.innerHTML = prompt(instruction, this.device)
+    }
     if (sim.picked !== this.picked) {
       this.picked = sim.picked
       this.root.querySelector<HTMLElement>('.rewards')!.innerHTML = gems(sim.picked)

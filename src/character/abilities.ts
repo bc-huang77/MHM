@@ -12,7 +12,7 @@ export function startDash(p: Hunter, x: number, y: number) {
   p.detach()
   p.refreshWall()
   p.dash = { x: x / mag, y: y / mag, elapsed: 0 }
-  p.silkLatch = false
+  p.queuedSwing = 0
   p.bugs--
   p.buffer = p.queuedDash = p.steeringLock = p.vx = p.vy = 0
   if (x) p.face = x
@@ -42,12 +42,25 @@ export function finishDash(p: Hunter, rank: number) {
   p.vx = d.x * T.carry
   p.vy = d.y * T.carryUp
   p.dash = null
-  if (p.wall >= 0) p.vx = 0
-  else if (rank >= 3 && p.airborne) p.hangWindow = T.hangWindow
+  if (p.wall >= 0) {
+    p.vx = 0
+    p.vy = T.wallSlide
+  } else if (rank >= 3 && p.airborne) p.hangWindow = T.hangWindow
 }
 
 export function ringInReach(p: Hunter, room: Room): number {
-  if (room.rank < 4 || !room.rings || p.bugs === 0 || p.swing) return -1
+  if (
+    room.rank < 4 ||
+    !room.rings ||
+    !p.bugs ||
+    p.swing ||
+    p.grounded ||
+    p.low ||
+    p.dash ||
+    p.hangWindow > 0 ||
+    p.hang > 0
+  )
+    return -1
   let result = -1,
     best: number = T.tether
   const center = p.center
@@ -73,7 +86,7 @@ export function grab(p: Hunter, index: number, ring: Point) {
   p.detach()
   p.bugs--
   p.swing = { index, theta, speed, radius: Math.max(dist(c, ring), T.minRope) }
-  p.silkLatch = true
+  p.queuedSwing = p.buffer = 0
 }
 
 export function swingMotion(p: Hunter, ring: Point, steer: number): Point {
@@ -96,6 +109,7 @@ export function swingMotion(p: Hunter, ring: Point, steer: number): Point {
   return { x: ring.x + s.radius * sin - p.x, y: ring.y + s.radius * cos - p.center.y }
 }
 export function release(p: Hunter, jump: boolean) {
+  if (!p.swing) return
   p.bugs = Math.min(p.bugs + 1, p.capacity)
   p.swing = null
   if (jump) {
@@ -105,11 +119,11 @@ export function release(p: Hunter, jump: boolean) {
 }
 
 export function springInReach(p: Hunter, room: Room, time: number, cooldown: number[]) {
-  if (room.rank < 5 || !room.springs || p.grounded) return -1
+  if (room.rank < 5 || !room.monsters || p.grounded) return -1
   let best = -1,
     range: number = T.springRange
-  for (const [i, obj] of room.springs.entries()) {
-    if (cooldown[i] > time) continue
+  for (const [i, obj] of room.monsters.entries()) {
+    if (obj.kind !== 'ray' || cooldown[i] > time) continue
     const pos = at(obj, time)
     const d = dist(p, pos)
     if (p.y > pos.y + 41 || d > range || !clearLine(room.platforms, p.center, pos)) continue

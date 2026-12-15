@@ -19,7 +19,7 @@ export function title(progress: Progress, device: Device) {
       </div>
     </div>
     <div class="title-hints">${selectHelp(device)}</div>
-    <div class="version">Ver. 0.1.0</div>`
+    <div class="version">Ver. 0.1.3</div>`
 }
 export function levels(progress: Progress, index: number, device: Device) {
   const chapter = chapters[index]
@@ -69,7 +69,7 @@ export function guide(fromPlay: boolean, device: Device) {
     ['奔跑与瞄准', 'WASD / 方向键', '左摇杆 / 十字键'],
     ['跳跃与踏跃', '空格 / Z', 'A'],
     ['地面翻滚', 'Q / V', 'X'],
-    ['滑铲与快落', 'S / ↓', '↓'],
+    ['滑铲与滑坡', 'S / ↓', '↓'],
     ['八向疾翔', 'Shift / X', 'B / RB'],
     ['悬停与摆荡', 'E / C', 'RT / Y'],
     ['重试当前关', 'R', 'View'],
@@ -77,12 +77,12 @@ export function guide(fromPlay: boolean, device: Device) {
     ['暂停与继续', 'Esc / P', 'Menu'],
   ]
   const moves = [
-    '长按跳得更高，朝矮阶奔跑会自动翻越。顺坡加速，在坡底起跳飞得更远。',
-    '跳向带金色箭纹的墙，按向墙面向上跑，再按跳跃蹬出。换墙可以继续爬。',
+    '长按跳得更高。点按下方向滑铲，遇到下坡会自动滑到底。空中按下方向可快落。',
+    '跳向金纹墙后沿墙缓慢下滑。按跳跃蹬向对面，左右交替上爬。',
     '按方向加疾翔。落地补满翔虫，等待和蹬墙都不恢复。松开方向可以收住惯性。',
-    '疾翔结束时按住虫丝，最多悬停两秒。按跳跃翻身离开，松手或向下直接掉落。',
-    '空中靠近金环按住虫丝，顺势加速。松手保留动量并归还翔虫，按跳跃抛得更高。',
-    '靠近金圈标记的蘑菇、飞鳐或落石时，再次按跳跃。踏跃恢复一只翔虫。',
+    '疾翔时或之后点按虫丝，最多悬停两秒。按跳跃翻身跃出，↓ + 跳跃立即下落。',
+    '金环亮起时点按虫丝开始摆荡。再按虫丝顺势离环，或按跳跃借力高抛。',
+    '只对怪物生效。靠近飞鳐背部再按跳跃，恢复一只翔虫。浮岩可以一直站立。',
     '第二只翔虫允许空中再次疾翔。松开后重按，每段都能接悬停。',
   ]
   const order = pad ? [0, 2, 1] : [0, 1, 2]

@@ -8,10 +8,11 @@ const floor = ground(0, 580, 320)
 const setup = [
   ['tap', 'R108 RJ7 R88'],
   ['hold', 'R108 RJ85 R26'],
-  ['slope', 'R98 RJ95 R30', slope(0, 420, 320, 160)],
+  ['slope run', 'R147 RJ95 R30', slope(0, 420, 320, 160)],
+  ['slope slide', 'RD8 R69 RJ95 R30', slope(0, 420, 320, 160)],
   ['dash →', 'R108 RJ40 RX23 R146'],
   ['dash ↗', 'R108 RJ40 RUX23 R146'],
-  ['dash ↑ + hang', 'R108 RJ40 UX44 RC24 RJ140'],
+  ['dash ↑ + hang', 'R108 RJ40 UX44 RC3 R21 RJ140'],
   ['dash ↗ + →', 'R108 RJ40 RUX23 R36 RX22 R140'],
 ]
 const heights = [0, 50, 100, 150, 200, 250, 300]
@@ -19,7 +20,7 @@ const fmt = (n) => String(n).padStart(5)
 console.log('distance X at descending height (px), measured from takeoff')
 console.log('motion'.padEnd(17), '| apex | peak s |', heights.map(fmt).join(' '))
 for (const [name, seq, surface = floor] of setup) {
-  const spawn = surface === floor ? point(84, 580) : point(0, 420)
+  const spawn = surface === floor ? point(84, 580) : point(20, 430)
   const room = {
     id: 'measure',
     rank: 6,

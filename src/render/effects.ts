@@ -16,7 +16,9 @@ type Spark = {
 export class Effects {
   private sparks: Spark[] = []
   emit(e: Signal) {
-    const dust = ['land', 'jump', 'slide', 'roll', 'wall', 'vault', 'kick', 'mantle'].includes(e.type)
+    const dust = ['land', 'jump', 'slide', 'slope', 'roll', 'wall', 'vault', 'kick', 'mantle'].includes(
+      e.type,
+    )
     const hot = e.type === 'fall' || e.type === 'hit'
     const amber = ['win', 'amber', 'spring'].includes(e.type)
     const count = e.type === 'win' ? 65 : hot || amber ? 21 : dust ? 8 : 12

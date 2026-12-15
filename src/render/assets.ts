@@ -2,7 +2,7 @@
 const folders = {
   ui: ['emblem', 'title'],
   hunter: ['poses'],
-  objects: ['amber', 'flag', 'sign', 'bug', 'ring', 'ray', 'mushroom', 'thorn', 'stone'],
+  objects: ['amber', 'flag', 'sign', 'bug', 'ring', 'ray', 'thorn'],
   plants: [
     'fern',
     'flower',

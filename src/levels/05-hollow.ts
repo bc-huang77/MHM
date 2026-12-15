@@ -1,17 +1,17 @@
-import { ground as g, point as p, thorn, orbit, spring } from './model.ts'
+import { ground as g, point as p, thorn, orbit, ray, rock } from './model.ts'
 import type { Room } from './model.ts'
 
 export const hollow: Room[] = [
   {
     id: '05-1',
     rank: 5,
-    title: '菇伞弹跳',
-    lesson: '接近蘑菇时再按 [jump] 踏跃　·　方向键控制跃出方向',
-    tip: '跳到蘑菇上方，金圈变亮时朝右再按跳跃。保持方向，第二朵蘑菇也能借力。',
+    title: '踏鳐初试',
+    lesson: '跳到飞鳐背上方　·　金圈亮起时再按 [jump] 踏跃',
+    tip: '飞鳐是可以借力的怪物。起跳后松开跳跃键，接近它的背部时再按一次。连续踏过两只飞鳐。',
     spawn: p(83, 491),
     exit: p(1160, 315),
     platforms: [g(0, 491, 227), g(857, 315, 423)],
-    springs: [spring('mushroom', 396, 481), spring('mushroom', 664, 389)],
+    monsters: [ray(396, 481, orbit(0, 7, 3)), ray(664, 389, orbit(0, 6, 3, 0.5))],
     amber: [p(309, 382), p(525, 320), p(790, 215)],
   },
   {
@@ -23,27 +23,26 @@ export const hollow: Room[] = [
     spawn: p(86, 548),
     exit: p(1174, 252),
     platforms: [g(0, 548, 196), g(1110, 252, 170)],
-    springs: [
-      spring('ray', 491, 470, orbit(43, 25, 3.8)),
-      spring('ray', 897, 346, orbit(42, -30, 3.5, 0.4)),
-    ],
+    monsters: [ray(491, 470, orbit(43, 25, 3.8)), ray(897, 346, orbit(42, -30, 3.5, 0.4))],
     hazards: [thorn(680, 529, 40)],
     amber: [p(369, 433), p(657, 277), p(994, 181)],
   },
   {
     id: '05-3',
     rank: 5,
-    title: '逆瀑落石',
-    lesson: '观察落石节奏　·　连续踏跃，借下坠的岩石反向攀升',
-    tip: '落石从顶端循环落下。开局直接跑跳踩上第一颗，斜上疾翔，等到第二颗靠近脚下再踏跃。',
+    title: '浮岩渡口',
+    lesson: '站稳浮岩随它升降　·　踏跃飞鳐到另一块浮岩',
+    tip: '两块浮岩都可以一直站着。等第一块升高，跑到右端起跳，踏过飞鳐。落到第二块岩石后斜上疾翔。',
     spawn: p(108, 602),
-    exit: p(1177, 190),
-    platforms: [g(0, 602, 233), g(1005, 190, 275)],
-    springs: [
-      spring('stone', 396, 403, { ...orbit(0, 360, 4.6, 0.47), loop: true }),
-      spring('stone', 698, 409, { ...orbit(0, 360, 5.0, 0.135), loop: true }),
+    exit: p(1188, 195),
+    platforms: [
+      g(0, 602, 233),
+      rock(346, 505, 140, orbit(25, 74, 4.8)),
+      rock(795, 318, 143, orbit(32, -39, 4)),
+      g(1100, 195, 180),
     ],
-    hazards: [thorn(627, 544, 39), thorn(923, 427, 54, orbit(0, 54, 4.6, 0.5))],
-    amber: [p(318, 493), p(551, 335), p(870, 173)],
+    monsters: [ray(615, 402, orbit(13, 11, 3.7))],
+    hazards: [thorn(611, 562, 40)],
+    amber: [p(306, 493), p(737, 235), p(989, 158)],
   },
 ]

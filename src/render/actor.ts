@@ -41,6 +41,7 @@ export function poseIndex(p: Hunter) {
     case 'roll':
       return 2
     case 'slide':
+    case 'slope':
       return 12
     case 'dash':
       return 13
@@ -110,6 +111,37 @@ export function hunter(c: Context, art: Art, p: Hunter, t: number, anchor?: Poin
   const { x, y, face } = p
   const frame = poseIndex(p)
   let angle = 0
+  if (p.slideGrade) {
+    c.save()
+    c.translate(x, y)
+    c.rotate(Math.atan(p.slideGrade))
+    c.scale(face, 1)
+    // The feet stay on the incline. Dust travels back along the contact line.
+    c.fillStyle = '#12252986'
+    c.beginPath()
+    c.ellipse(0, 1, 28, 4, 0, 0, TAU)
+    c.fill()
+    for (let i = 0; i < 12; i++) {
+      const u = (p.stride / 94 + i / 12) % 1
+      c.globalAlpha = 1 - u
+      c.fillStyle = i % 2 ? '#f9f5b7' : '#fffce7'
+      c.beginPath()
+      c.ellipse(
+        -10 - u * 61,
+        -2 - Math.sin(u * Math.PI) * (5 + (i % 5) * 2),
+        3 + u * 5,
+        1.6 + u * 2,
+        0,
+        0,
+        TAU,
+      )
+      c.fill()
+    }
+    c.globalAlpha = 1
+    pose(c, art, frame, 0, 1 + Math.sin(p.stride * 0.09), 1, 0.94)
+    c.restore()
+    return
+  }
   if (p.grounded) {
     c.beginPath()
     c.ellipse(x, y + 2, 22, 4.5, 0, 0, TAU)

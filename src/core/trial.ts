@@ -4,7 +4,7 @@ import type { Point } from './math.ts'
 import { Hunter } from '../character/hunter.ts'
 import { DT, TUNE as T, VIEW } from '../character/tuning.ts'
 import { move } from '../character/collision.ts'
-import type { Contact } from '../character/collision.ts'
+import type { Contact, ContactSurface } from '../character/collision.ts'
 import { clearLine, fits, spans, top } from '../character/geometry.ts'
 import {
   dashMotion,
@@ -24,6 +24,8 @@ export type Cue =
   | Contact
   | 'jump'
   | 'slide'
+  | 'slope'
+  | 'drop'
   | 'roll'
   | 'kick'
   | 'dash'
@@ -44,6 +46,8 @@ export class Trial {
   readonly room: Room
   readonly p: Hunter
   readonly cooldown: number[]
+  readonly surfaces: ContactSurface[]
+  private readonly moving: number[] = []
   readonly events: Signal[] = []
   ticks = 0
   picked = 0
@@ -53,8 +57,13 @@ export class Trial {
   constructor(room: Room) {
     this.room = room
     this.p = new Hunter(room.spawn, room.rank)
-    this.cooldown = (room.springs ?? []).map(() => 0)
-    this.p.ground = room.platforms.findIndex(
+    this.cooldown = (room.monsters ?? []).map(() => 0)
+    this.surfaces = room.platforms.map((surface, i) => {
+      if (!surface.path) return surface
+      this.moving.push(i)
+      return { ...surface, ...at(surface, 0) }
+    })
+    this.p.ground = this.surfaces.findIndex(
       (s) => spans(s, this.p.x) && Math.abs(top(s, this.p.x) - this.p.y) < 0.01,
     )
     if (this.p.airborne) throw new Error('Unsupported start: ' + room.id)
@@ -84,7 +93,8 @@ export class Trial {
     this.previous = mask
     const steer = axis(mask, 'left', 'right')
     const vertical = axis(mask, 'up', 'down')
-    const silk = held(mask, 'silk')
+    const silkPressed = !!(pressed & Key.silk)
+    const wasSwinging = p.swing !== null
     const jump = held(mask, 'jump')
     const down = vertical === 1
 
@@ -96,29 +106,25 @@ export class Trial {
     p.springBoost -= DT
     p.queuedDash -= DT
     p.buffer = pressed & Key.jump ? T.buffer : p.buffer - DT
-    if (p.wall >= 0 && p.canKick) p.wallGrace = 0.09
-    if (!silk) p.silkLatch = false
-    if (p.low) {
-      p.tuck = Math.max(0, p.tuck - DT)
-      if ((p.tuck === 0 || p.buffer > 0) && !fits(room.platforms, p.x, p.y, T.height)) {
-        p.tuck = Math.max(DT, p.tuck)
-        p.rolling = false
-      } else if (p.buffer > 0) p.tuck = 0
-    }
-    if (p.swing && (!silk || p.buffer > 0 || pressed & Key.dash)) {
-      release(p, p.buffer > 0)
+    if (p.wall >= 0 && p.canKick) p.wallGrace = T.wallGrace
+    if (!down) p.suppressDive = false
+    p.queuedSwing -= DT
+    if (wasSwinging && (silkPressed || pressed & (Key.jump | Key.dash))) {
+      release(p, !!(pressed & Key.jump))
       this.emit('release')
     }
     if (p.hang > 0) {
       p.hang = Math.max(0, p.hang - DT)
       if (steer) p.face = steer
-      if (p.buffer > 0) {
+      if (p.buffer > 0 && down) {
+        p.hang = p.buffer = p.vx = 0
+        p.vy = T.fastFall
+        this.emit('drop')
+      } else if (p.buffer > 0) {
         p.vx = steer * T.hangLaunch
         p.vy = -T.hangJump
         p.hang = p.buffer = 0
         this.emit('flip')
-      } else if (!silk || down) {
-        p.hang = 0
       }
     }
     if (pressed & Key.dash && p.bugs > 0) {
@@ -129,18 +135,19 @@ export class Trial {
       startDash(p, p.dashAim.x, p.dashAim.y)
       this.emit('dash', p.center)
     }
-    if (silk && !p.silkLatch && !p.swing && p.airborne && !p.dash && !p.hang && !p.low) {
-      if (p.hangWindow > 0 && !down) {
-        p.hang = T.hang
-        p.hangWindow = p.vx = p.vy = p.buffer = 0
-        p.silkLatch = true
-        this.emit('hang', p.center)
-      } else if (room.rings) {
-        const i = this.targetRing
-        if (i >= 0) {
-          grab(p, i, room.rings[i])
-          this.emit('swing', room.rings[i])
-        }
+    // Consume a tap exactly once. A release must not reattach or request a
+    // hover on the same tick, even when a second ring is within reach.
+    if (silkPressed && !wasSwinging && !p.hang) {
+      if (room.rank >= 3 && (p.dash || p.hangWindow > 0)) p.pendingHang = true
+      else if (room.rank >= 4 && room.rings && p.bugs > 0) p.queuedSwing = T.buffer
+    }
+    if (p.pendingHang && !p.dash) this.suspend()
+    // Allow tapping slightly before the ring lights up, including on takeoff.
+    if (p.queuedSwing > 0 && room.rings) {
+      const i = this.targetRing
+      if (i >= 0) {
+        grab(p, i, room.rings[i])
+        this.emit('swing', room.rings[i])
       }
     }
 
@@ -152,10 +159,24 @@ export class Trial {
       this.normal(steer, down, jump, pressed)
       delta = { x: p.vx * DT, y: p.vy * DT }
     }
+    // Only carry someone still standing on the rock after input. Each Trial
+    // owns its moving surfaces so previewing a demo can't move a paused rider.
+    for (const i of this.moving) {
+      const deck = this.surfaces[i]
+      const next = at(room.platforms[i], this.time)
+      if (p.ground === i) delta.x += next.x - deck.x
+      deck.previousY = deck.y
+      deck.x = next.x
+      deck.y = next.y
+    }
     const expectedX = p.x + delta.x,
       expectedY = p.y + delta.y
-    move(p, room.platforms, delta.x, delta.y, steer, (type) => this.emit(type))
-    if (p.dash) finishDash(p, room.rank)
+    move(p, this.surfaces, delta.x, delta.y, steer, (type) => this.emit(type))
+    if (p.slideGrade && !this.surfaces[p.ground]?.rise) p.slideGrade = 0
+    if (p.dash) {
+      finishDash(p, room.rank)
+      if (!p.dash && p.pendingHang) this.suspend()
+    }
     if (
       p.swing &&
       (p.grounded ||
@@ -174,11 +195,50 @@ export class Trial {
     this.resolve()
   }
 
+  private suspend() {
+    const p = this.p
+    p.pendingHang = false
+    if (p.hangWindow <= 0 || p.grounded || p.wall >= 0) return
+    p.hang = T.hang
+    p.hangWindow = p.vx = p.vy = p.buffer = 0
+    this.emit('hang', p.center)
+  }
+
   private normal(steer: number, down: boolean, jump: boolean, pressed: number) {
     const { p, room } = this
+    const floor = this.surfaces[p.ground]
+    const grade = floor?.rise ? floor.rise / floor.w : 0
+    const downhill = Math.sign(grade)
+    // A low ceiling can leave exactly one tick of slide time. Transfer it to
+    // the downhill slide before testing whether the hunter can stand up.
+    if (p.slideGrade && (!grade || steer === -downhill || p.buffer > 0)) p.slideGrade = 0
+    if (
+      grade &&
+      !p.slideGrade &&
+      steer !== -downhill &&
+      p.buffer <= 0 &&
+      (down || (p.tuck > 0 && !p.rolling && p.vx * downhill > 0))
+    ) {
+      p.slideGrade = grade
+      p.tuck = 0
+      p.rolling = false
+      p.face = downhill
+      p.vx = downhill * Math.max(T.slide, downhill * p.vx)
+      this.emit('slope')
+    }
+    if (p.slideGrade && down) p.suppressDive = true
+    if (p.tuck > 0) {
+      p.tuck = Math.max(0, p.tuck - DT)
+      if ((p.tuck === 0 || p.buffer > 0) && !fits(room.platforms, p.x, p.y, T.height)) {
+        p.tuck = Math.max(DT, p.tuck)
+        p.rolling = false
+      } else if (p.buffer > 0) p.tuck = 0
+    }
     if (steer && p.steeringLock <= 0 && !p.low) p.face = steer
-    if (p.grounded && !p.low && p.rollLock <= 0 && pressed & (Key.down | Key.roll)) {
-      p.rolling = !!(pressed & Key.roll) && !down
+    const roll = !!(pressed & Key.roll)
+    const startSlide = !grade && !!(pressed & Key.down)
+    if (p.grounded && !p.low && p.rollLock <= 0 && (roll || startSlide)) {
+      p.rolling = roll && !down
       p.tuck = p.rolling ? T.rollTime : T.slideTime
       p.rollLock = p.tuck + 0.14
       p.vx = p.face * Math.max(Math.abs(p.vx), p.rolling ? T.roll : T.slide)
@@ -187,7 +247,7 @@ export class Trial {
     if (p.buffer > 0 && !p.low) {
       const i = this.targetSpring
       if (i >= 0) {
-        const obj = room.springs![i]
+        const obj = room.monsters![i]
         const target = at(obj, this.time)
         springOff(p, steer, (target.x - at(obj, this.time - DT).x) / DT)
         this.cooldown[i] = this.time + T.springLock
@@ -195,7 +255,7 @@ export class Trial {
       } else if (p.canKick && p.wallGrace > 0) {
         p.detach()
         p.canKick = false
-        p.climbLeft = p.buffer = 0
+        p.buffer = 0
         p.face = -p.wallSide
         p.vx = p.face * T.kick
         p.vy = -T.kickUp
@@ -214,9 +274,8 @@ export class Trial {
       p.canCut = false
     }
     if (p.grounded) {
-      const grade = room.platforms[p.ground].rise ?? 0
-      if (grade && steer * grade > 0) {
-        p.vx = approach(p.vx, steer * T.maxSlope, 530 * DT)
+      if (p.slideGrade) {
+        p.vx = approach(p.vx, downhill * T.maxSlope, T.slopeAccel * DT)
       } else if (!p.low) {
         const carry = steer * p.vx > T.run
         const accel = !steer ? T.stop : carry ? 250 : T.acceleration
@@ -227,18 +286,12 @@ export class Trial {
       const accel = !steer ? 1050 : coast ? T.airDrag : T.airControl
       p.vx = approach(p.vx, steer * T.run, accel * DT)
     }
-    if (down && p.airborne && p.springBoost <= 0) {
+    if (down && !p.suppressDive && p.airborne && p.springBoost <= 0) {
       p.canCut = false
       p.vy = Math.min(T.fastFall, Math.max(220, p.vy) + T.gravity * 3 * DT)
     } else p.vy = Math.min(p.vy + T.gravity * DT, T.fall)
-    if (p.wall >= 0 && steer === p.wallSide && !down && !p.low) {
-      p.canCut = false
-      if (p.climbLeft > 0.01) {
-        p.vy = -Math.min(T.climb, p.climbLeft / DT)
-        p.climbLeft += p.vy * DT
-      } else {
-        p.vy = clamp(p.vy, 0, T.cling)
-      }
+    if (p.wall >= 0 && (!steer || steer === p.wallSide)) {
+      p.vy = down ? T.fall : T.wallSlide
     }
   }
 
@@ -270,7 +323,7 @@ export class Trial {
     const direction = Math.sign(room.exit.x - room.spawn.x) || 1
     if (
       p.grounded &&
-      spans(room.platforms[p.ground], room.exit.x) &&
+      spans(this.surfaces[p.ground], room.exit.x) &&
       (p.x - room.exit.x) * direction > -37 &&
       Math.abs(p.y - room.exit.y) < 8
     ) {

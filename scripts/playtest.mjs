@@ -65,15 +65,104 @@ async function hold(next) {
 }
 
 async function finish(room) {
+  const samples = {
+    '00-2': [127, 154, 186],
+    '01-2': [84, 214, 334],
+    '03-2': [187],
+    '04-1': [150, 203],
+    '04-2': [211, 235],
+    '04-3': [122, 172, 220, 270],
+    '05-1': [146],
+    '05-3': [160, 305, 518],
+  }
+  let ticks = 0
   for (const block of routes[room.id].split(' ')) {
     const frames = [...inputs(block)]
     await hold(frames[0])
-    await pump(frames.length)
+    const end = ticks + frames.length
+    if (process.env.MHM_SHOTS) {
+      for (const target of samples[room.id] ?? []) {
+        if (target <= ticks || target > end) continue
+        await pump(target - ticks)
+        await snapshot(room.id + '-tick-' + target)
+        ticks = target
+      }
+    }
+    await pump(end - ticks)
+    ticks = end
   }
   await hold(0)
   await pump(94)
   await expect('result')
   assert.equal(await page.locator('.result .lit').count(), 3, room.id)
+}
+
+async function practiceSlope() {
+  await act('tab-0')
+  await act('stage-' + rooms.findIndex((room) => room.id === '00-2'))
+  await act('go')
+  await expect('play')
+  // Send keydown AND keyup before a frame. No directional input until takeoff.
+  await press('ArrowDown')
+  await pump(145)
+  assert.match(await page.locator('.instruction').textContent(), /已在滑坡/)
+  await snapshot('slope-hands-free')
+  await pump(34)
+  await hold(Key.right | Key.jump)
+  await pump(82)
+  await hold(Key.right)
+  await pump(78)
+  await hold(0)
+  await pump(85)
+  await expect('result')
+  assert.equal(await page.locator('.result .lit').count(), 3)
+  await act('levels')
+}
+
+async function practiceHover() {
+  await act('tab-3')
+  await act('stage-' + rooms.findIndex((room) => room.id === '03-1'))
+  await act('go')
+  for (const block of ['R127', 'RJ40', 'UX38', 'C2', '_25', 'D18']) {
+    const frames = [...inputs(block)]
+    await hold(frames[0])
+    await pump(frames.length)
+  }
+  const tip = page.locator('.instruction')
+  assert.match(await tip.textContent(), /立即下落/, 'holding down alone must not end the hover')
+  await snapshot('hover-after-tap')
+  await hold(Key.down | Key.jump)
+  await pump(4)
+  await hold(0)
+  await pump(15)
+  assert.doesNotMatch(await tip.textContent(), /立即下落/)
+  await snapshot('drop')
+  await pump(27)
+  assert.equal(await page.locator('.available').count(), 1, 'fast drop must land and replenish')
+  await press('Escape')
+  await act('levels')
+}
+
+async function practiceSwing() {
+  const tip = page.locator('.instruction')
+  for (const detach of ['KeyE', 'Space']) {
+    await hold(Key.right)
+    await pump(73)
+    await hold(Key.right | Key.jump)
+    await pump(22)
+    await hold(Key.right)
+    // Press and release between frames to also check very short keyboard taps.
+    await press('KeyE')
+    await pump(76)
+    assert.match(await tip.textContent(), /再按离环/)
+    assert.equal(await page.locator('.spent').count(), 1)
+    await press(detach)
+    await pump(8)
+    assert.doesNotMatch(await tip.textContent(), /再按离环/)
+    assert.equal(await page.locator('.available').count(), 1)
+    await hold(0)
+    await press('KeyR')
+  }
 }
 
 async function gamepadCheck() {
@@ -100,14 +189,24 @@ async function gamepadCheck() {
   await pad([], 2)
   await pad([15], 2)
   await pad([], 2)
+  // Switching chapters selects the first room. Move up to wrap to the finale.
+  await pad([12], 2)
+  await pad([], 2)
   await pad([0], 2)
   await expect('play')
+  assert.equal(await page.locator('.room h2').textContent(), rooms.at(-1).title)
   assert.equal(await page.locator('#mhm-game').getAttribute('data-device'), 'pad')
   await pad([], 30, [0.82, 0])
   await pad([0], 30, [0.82, 0])
   await pad([1], 23, [0.82, -0.81])
   assert.equal(await page.locator('.spent').count(), 1)
   await pad([7], 6)
+  await pad([], 18)
+  assert.match(await page.locator('.instruction').textContent(), /立即下落/)
+  await pad([13], 6)
+  assert.match(await page.locator('.instruction').textContent(), /立即下落/)
+  await pad([13, 0], 2)
+  assert.doesNotMatch(await page.locator('.instruction').textContent(), /立即下落/)
   await pad([9], 2)
   await expect('pause')
   await pad([], 2)
@@ -116,6 +215,15 @@ async function gamepadCheck() {
   await pad([8], 2)
   await pad([], 3)
   assert.equal(await page.locator('.timer span').textContent(), '00:00.00')
+  // The finale starts with a ring and two available bugs.
+  await pad([], 50, [1, 0])
+  await pad([0, 7], 5, [1, 0])
+  await pad([], 70, [1, 0])
+  assert.match(await page.locator('.instruction').textContent(), /再按离环/)
+  assert.equal(await page.locator('.spent').count(), 1)
+  await pad([7], 3, [1, 0])
+  assert.doesNotMatch(await page.locator('.instruction').textContent(), /再按离环/)
+  assert.equal(await page.locator('.available').count(), 2)
 }
 
 async function touchCheck() {
@@ -190,8 +298,10 @@ try {
   await act('levels')
   await expect('levels')
   assert.match(await page.locator('#record').textContent(), /坠落 1/)
+  await practiceSlope()
+  await practiceHover()
   await act('tab-4')
-  await act('stage-11')
+  await act('stage-' + rooms.findIndex((room) => room.id === '04-1'))
   await expect('intro')
   await snapshot('trial')
   await act('go')
@@ -204,7 +314,8 @@ try {
   await pump(800)
   await expect('play')
   assert.equal(await page.locator('.timer span').textContent(), '00:00.00', 'demo must be isolated')
-  await finish(rooms[11])
+  await practiceSwing()
+  await finish(rooms.find((room) => room.id === '04-1'))
   assert.match(await page.locator('.result h2').textContent(), /试跳/)
   await act('home')
   await press('Enter')

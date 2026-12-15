@@ -31,7 +31,7 @@ export function paintTerrain(room: Room, art: Art) {
   for (const s of room.platforms) {
     const { x, y, w } = s
     const rise = s.rise ?? 0
-    if (s.rise || s.y < 100) continue
+    if (s.path || s.rise || s.y < 100) continue
     for (let rx = 5; rx < w - 25; rx += 78 + 120 * rng()) {
       const width = Math.min(w - rx + 14, 39 + rng() * 88)
       const tx = x + rx + width / 2
@@ -50,6 +50,7 @@ export function paintTerrain(room: Room, art: Art) {
   }
 
   for (const [index, s] of room.platforms.entries()) {
+    if (s.path) continue
     const { x, y, w, h } = s
     const incline = (s.rise ?? 0) / w
     const material = s.skin ?? style
@@ -138,12 +139,12 @@ function wallMark(c: Context, s: Surface, side: number, adjacent?: Surface) {
     path(
       c,
       [
-        [5, y + 7],
-        [11, y],
-        [18, y + 7],
-        [18, y + 13],
-        [11, y + 6],
-        [5, y + 13],
+        [5, y],
+        [11, y + 7],
+        [18, y],
+        [18, y + 6],
+        [11, y + 13],
+        [5, y + 6],
       ],
       true,
     )

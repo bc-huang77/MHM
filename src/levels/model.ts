@@ -5,13 +5,15 @@ export type Rank = 0 | 1 | 2 | 3 | 4 | 5 | 6
 export type Surface = Box & {
   /** Difference in height at the right edge. Only ground can be sloped. */
   rise?: number
+  /** A rock deck moves on a continuous path. Its upper edge is one-way. */
+  path?: Motion
   bark?: boolean
   skin?: 'moss' | 'wood' | 'crystal' | 'beam'
 }
-export type Motion = { dx: number; dy: number; period: number; phase: number; loop?: boolean }
+export type Motion = { dx: number; dy: number; period: number; phase: number }
 export type Mobile = Point & { path?: Motion }
 export type Hazard = Mobile & { r: number }
-export type Spring = Mobile & { kind: 'mushroom' | 'ray' | 'stone' }
+export type Monster = Mobile & { kind: 'ray' }
 export type Room = {
   id: string
   rank: Rank
@@ -25,7 +27,7 @@ export type Room = {
   amber: [Point, Point, Point]
   hazards?: Hazard[]
   rings?: Point[]
-  springs?: Spring[]
+  monsters?: Monster[]
   scenery?: (Point & { image: 'tent' | 'sign' | 'crate' | 'lamp'; width: number })[]
 }
 export const point = (x: number, y: number): Point => ({ x, y })
@@ -48,16 +50,23 @@ export const orbit = (dx: number, dy: number, period: number, phase = 0): Motion
   phase,
 })
 export const thorn = (x: number, y: number, r: number, path?: Motion): Hazard => ({ x, y, r, path })
-export const spring = (kind: Spring['kind'], x: number, y: number, path?: Motion): Spring => ({
-  kind,
+export const ray = (x: number, y: number, path?: Motion): Monster => ({
+  kind: 'ray',
   x,
   y,
+  path,
+})
+export const rock = (x: number, y: number, w: number, path: Motion): Surface => ({
+  x,
+  y,
+  w,
+  h: 65,
   path,
 })
 export function at(obj: Mobile, t: number): Point {
   const m = obj.path
   if (!m) return obj
   const u = t / m.period + m.phase
-  const s = m.loop ? 2 * (u - Math.floor(u)) - 1 : Math.sin(u * TAU)
+  const s = Math.sin(u * TAU)
   return { x: obj.x + m.dx * s, y: obj.y + m.dy * s }
 }

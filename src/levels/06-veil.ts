@@ -1,4 +1,4 @@
-import { ground as g, bark, point as p, orbit, spring, thorn } from './model.ts'
+import { ground as g, bark, point as p, orbit, ray, thorn } from './model.ts'
 import type { Room } from './model.ts'
 
 export const veil: Room[] = [
@@ -18,25 +18,25 @@ export const veil: Room[] = [
     id: '06-2',
     rank: 6,
     title: '云间转向',
-    lesson: '组合悬停与双疾翔　·　翻越最后一道树壁',
-    tip: '先水平疾翔穿过两颗刺球之间，按住虫丝悬停。翻身跃出后再斜上疾翔，贴着金纹攀到顶。',
+    lesson: '疾翔、悬停、再疾翔　·　贴墙后左右蹬跳登顶',
+    tip: '先水平疾翔穿过两颗刺球之间，点按虫丝悬停。翻身跃出后再斜上疾翔，蹬向左边的金纹墙后跳回右侧。',
     spawn: p(93, 590),
     exit: p(1172, 227),
-    platforms: [g(0, 590, 246), bark(812, 227, 468)],
+    platforms: [g(0, 590, 246), bark(533, 99, 98, 160), bark(812, 227, 468)],
     hazards: [thorn(455, 314, 95), thorn(505, 627, 60), thorn(720, 532, 59)],
-    amber: [p(402, 476), p(591, 391), p(818, 249)],
+    amber: [p(402, 476), p(591, 391), p(652, 185)],
   },
   {
     id: '06-3',
     rank: 6,
     title: '逐风之巅',
     lesson: '金环摆荡 → 踏跃飞鳐 → 双翔虫登顶',
-    tip: '尽快抓环，摆过最低点后松手，贴近飞鳐按跳跃。借恢复的翔虫连续斜向牵引，越过风暴。',
+    tip: '起跳后点按虫丝挂环，摆过最低点再按一次离环。贴近飞鳐时按跳跃，接两次疾翔越过风暴。',
     spawn: p(72, 444),
     exit: p(1193, 211),
     platforms: [g(0, 444, 176), g(1107, 211, 173)],
     rings: [p(415, 226)],
-    springs: [spring('ray', 748, 433, orbit(33, 26, 3.4, 0.13))],
+    monsters: [ray(748, 433, orbit(33, 26, 3.4, 0.13))],
     hazards: [thorn(397, 330, 49), thorn(665, 182, 64), thorn(944, 477, 67, orbit(0, 50, 3.4))],
     amber: [p(421, 483), p(733, 363), p(995, 147)],
   },

@@ -11,13 +11,15 @@ export function spans(s: Surface, x: number) {
 
 export function fits(solids: Surface[], x: number, feet: number, h: number, omit = -1) {
   return solids.every(
-    (s, i) => i === omit || !spans(s, x) || feet <= top(s, x) + 0.01 || feet - h >= s.y + s.h - 0.01,
+    (s, i) =>
+      i === omit || !!s.path || !spans(s, x) || feet <= top(s, x) + 0.01 || feet - h >= s.y + s.h - 0.01,
   )
 }
 
 // Check a straight strand against solid faces, including sloping tops.
 export function clearLine(platforms: Surface[], a: Point, b: Point) {
   for (const s of platforms) {
+    if (s.path) continue
     let enter = 0,
       leave = 1
     const clip = (start: number, end: number) => {

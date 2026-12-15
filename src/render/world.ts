@@ -86,6 +86,31 @@ export class World {
     }
     c.restore()
     c.drawImage(this.terrain!, 0, 0, VIEW.w, VIEW.h)
+    for (const [i, origin] of room.platforms.entries()) {
+      if (!origin.path) continue
+      trace(c, { ...origin, x: origin.x + origin.w / 2 }, '#d4ffffbd')
+      const { x, y, w, h } = sim.surfaces[i]
+      c.save()
+      path(
+        c,
+        [
+          [x, y - 4],
+          [x + w, y - 4],
+          [x + w - 4, y + 29],
+          [x + w * 0.77, y + h - 6],
+          [x + w * 0.56, y + h],
+          [x + w * 0.42, y + h - 8],
+          [x + w * 0.22, y + h - 4],
+          [x + 4, y + 34],
+        ],
+        true,
+      )
+      c.clip()
+      c.drawImage(art.crystal, i % 2 ? 100 : 620, 40, 270, 150, x, y - 4, w, h + 7)
+      c.fillStyle = '#aafff1'
+      c.fillRect(x, y, w, 2)
+      c.restore()
+    }
     const { exit } = room
     halo(c, exit.x, exit.y - 65, 80, '#fff6b899')
     sprite(c, art.flag, exit.x, exit.y + 4, 108, 0.32, 1)
@@ -138,20 +163,13 @@ export class World {
       sprite(c, art.ring, r.x, r.y, near ? 78 : 69, 0.5, 0.395)
     }
     const spring = sim.targetSpring
-    for (const [i, o] of (room.springs ?? []).entries()) {
+    for (const [i, o] of (room.monsters ?? []).entries()) {
       trace(c, o, '#fff5b39e')
       const { x, y } = at(o, sim.time)
       const active = sim.cooldown[i] <= sim.time
       c.save()
       if (!active) c.globalAlpha = 0.45
-      if (o.kind === 'mushroom') {
-        sprite(c, art.mushroom, x, y - 5, 114, 0.5, 0.02)
-        sprite(c, art.rock, x, y + 99, 98, 0.5, 0.64)
-      } else if (o.kind === 'ray') {
-        sprite(c, art.ray, x, y + 12, 131, 0.51, 0.38)
-      } else {
-        sprite(c, art.stone, x, y + 27, 86, 0.5, 0.47)
-      }
+      sprite(c, art.ray, x, y + 12, 131, 0.51, 0.38)
       if (active) {
         marker(c, x, y - 22, '#ffdc68')
         if (spring === i) ring(c, x, y + 2, 51, t, '#fffdbc')
@@ -175,7 +193,11 @@ export class World {
       sprite(c, art.thorn, 0, 0, h.r * 2.34)
       c.restore()
     }
-    if ((p.dash || p.springBoost > 0 || Math.abs(p.vx) > 430) && t - this.lastTrail > 0.024) {
+    if (
+      !p.slideGrade &&
+      (p.dash || p.springBoost > 0 || Math.abs(p.vx) > 430) &&
+      t - this.lastTrail > 0.024
+    ) {
       this.lastTrail = t
       this.trail.push({ x: p.x, y: p.y, face: p.face, frame: poseIndex(p), life: 0.15 })
     }

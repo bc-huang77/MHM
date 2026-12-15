@@ -101,6 +101,8 @@ export class Soundtrack {
         this.tone(145, 0.115, 0.18, 'triangle', 0, 59)
         break
       case 'slide':
+      case 'slope':
+      case 'drop':
       case 'roll':
         this.tone(280, 0.26, 0.11, 'triangle', 0, 63)
         break

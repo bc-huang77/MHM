@@ -11,7 +11,11 @@ const sim = new Trial(room)
 const pos = (p) => [p.x, p.y].map(Math.round).join(',')
 const output = (event) => {
   const p = sim.p
-  const dynamic = [...(room.springs ?? []), ...(room.hazards ?? [])].map((h) => pos(at(h, sim.time)))
+  const dynamic = [
+    ...room.platforms.filter((s) => s.path),
+    ...(room.monsters ?? []),
+    ...(room.hazards ?? []),
+  ].map((h) => pos(at(h, sim.time)))
   console.log(sim.ticks, event, pos(p), pos({ x: p.vx, y: p.vy }), p.pose, p.bugs, sim.picked, ...dynamic)
 }
 for (const block of tape.split(/\s+/)) {

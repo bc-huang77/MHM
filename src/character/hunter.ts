@@ -4,7 +4,18 @@ import type { Point } from '../core/math.ts'
 export type Dash = Point & { elapsed: number }
 export type Swing = { index: number; theta: number; radius: number; speed: number }
 export type Pose =
-  'stand' | 'ready' | 'run' | 'leap' | 'fall' | 'slide' | 'roll' | 'dash' | 'hang' | 'wall' | 'swing'
+  | 'stand'
+  | 'ready'
+  | 'run'
+  | 'leap'
+  | 'fall'
+  | 'slide'
+  | 'slope'
+  | 'roll'
+  | 'dash'
+  | 'hang'
+  | 'wall'
+  | 'swing'
 
 /** Coordinates are the center of the feet. Animation bounds never affect movement. */
 export class Hunter {
@@ -21,6 +32,8 @@ export class Hunter {
   buffer = 0
   canCut = false
   tuck = 0
+  slideGrade = 0
+  suppressDive = false
   rolling = false
   rollLock = 0
   stride = 0
@@ -28,7 +41,6 @@ export class Hunter {
   wall = -1
   wallSide = 0
   lastWall = -1
-  climbLeft = 0
   canKick = false
   wallGrace = 0
   steeringLock = 0
@@ -36,9 +48,10 @@ export class Hunter {
   queuedDash = 0
   dashAim: Point = { x: 1, y: 0 }
   hangWindow = 0
+  pendingHang = false
   hang = 0
   swing: Swing | null = null
-  silkLatch = false
+  queuedSwing = 0
   springBoost = 0
 
   constructor(spawn: Point, rank: number) {
@@ -50,7 +63,7 @@ export class Hunter {
   }
 
   get low() {
-    return this.tuck > 0
+    return this.tuck > 0 || this.slideGrade !== 0
   }
   get height() {
     return this.low ? T.crouch : T.height
@@ -69,6 +82,7 @@ export class Hunter {
     if (this.swing) return 'swing'
     if (this.hang > 0) return 'hang'
     if (this.wall >= 0 && this.airborne) return 'wall'
+    if (this.slideGrade) return 'slope'
     if (this.low) return this.rolling ? 'roll' : 'slide'
     if (this.airborne) return this.vy < 0 ? 'leap' : 'fall'
     if (Math.abs(this.vx) > 40) return 'run'
@@ -77,13 +91,15 @@ export class Hunter {
 
   refreshWall() {
     this.lastWall = this.wall = -1
-    this.climbLeft = this.wallGrace = 0
+    this.wallGrace = 0
     this.canKick = false
   }
 
   detach() {
     this.ground = this.wall = -1
     this.coyote = this.wallGrace = this.hang = this.hangWindow = this.tuck = 0
+    this.slideGrade = 0
+    this.pendingHang = false
     this.canCut = false
   }
 }

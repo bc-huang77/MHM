@@ -5,12 +5,13 @@ import { top, spans, fits } from './geometry.ts'
 import type { Hunter } from './hunter.ts'
 
 export type Contact = 'vault' | 'mantle' | 'land' | 'wall' | 'ceiling'
+export type ContactSurface = Surface & { previousY?: number }
 
 // At 120 Hz the largest displacement is well below the thinnest supported solid.
 // Sweep the two axes separately. The previous support keeps downhill steps glued.
 export function move(
   p: Hunter,
-  surfaces: Surface[],
+  surfaces: ContactSurface[],
   dx: number,
   dy: number,
   steer: number,
@@ -25,6 +26,7 @@ export function move(
   if (p.x !== oldX + dx) p.vx = 0
 
   for (const [i, s] of surfaces.entries()) {
+    if (s.path) continue
     const side = oldX + T.half <= s.x + 0.01 ? 1 : oldX - T.half >= s.x + s.w - 0.01 ? -1 : 0
     if (!side || i === oldFloor || !spans(s, p.x) || p.y - p.height >= s.y + s.h - 0.01) continue
     const lip = top(s, p.x)
@@ -32,7 +34,7 @@ export function move(
     if (step <= 0.01) continue
     const canStand = !p.low && !p.swing && !p.dash && steer === side
     const vault = !wasAirborne && step <= T.vault
-    const mantle = wasAirborne && step <= T.ledge && p.vy >= -205 && p.vy < 570
+    const mantle = wasAirborne && !s.bark && step <= T.ledge && p.vy >= -205 && p.vy < 570
     if ((canStand || s.rise) && (vault || mantle) && fits(surfaces, p.x, lip, T.height, i)) {
       p.y = lip
       p.ground = i
@@ -56,6 +58,17 @@ export function move(
   for (const [i, s] of surfaces.entries()) {
     if (!spans(s, p.x)) continue
     const y = top(s, p.x)
+    if (s.path) {
+      // Compare feet and deck over the same tick. A rider follows both halves
+      // of the cycle, including the moment the deck reverses direction.
+      const crossing = oldY <= (s.previousY ?? y) + 0.01 && p.y >= y - 0.01
+      if ((i === onFloor || (crossing && dy >= 0)) && (!p.grounded || p.y >= y)) {
+        p.ground = i
+        p.y = y
+        p.vy = p.hang = 0
+      }
+      continue
+    }
     // At a seam the toes overlap both solids before the center reaches the
     // incline. Allow the height difference across that footprint as well.
     const follow = onFloor >= 0 && Math.abs(oldY - y) <= 5 + T.half * Math.abs((s.rise ?? 0) / s.w)
@@ -63,7 +76,7 @@ export function move(
     // upward jump. Test against the slope at BOTH ends of the tick.
     const crosses = oldY <= top(s, oldX) + 0.01 && p.y >= y - 0.01
     if ((crosses && (dy >= 0 || s.rise)) || (follow && dy >= 0)) {
-      if (p.grounded && p.y < y) continue
+      if (p.grounded && p.y <= y) continue
       p.y = y
       p.ground = i
       p.vy = 0
@@ -81,16 +94,22 @@ export function move(
     p.refreshWall()
     return
   }
-  if (!steer || p.rank < 1) return
+  if (p.rank < 1 || p.hang || p.swing) return
+  // Releasing the stick leaves the hunter on the wall. Steering away lets go.
+  const toward = steer || (oldWall >= 0 ? p.wallSide : Math.sign(dx))
+  if (!toward) return
   for (const [i, s] of surfaces.entries()) {
     if (!s.bark || p.y <= top(s, p.x) + 0.01 || p.y - p.height >= s.y + s.h - 1) continue
-    const faceX = steer > 0 ? s.x : s.x + s.w
-    if (Math.abs(p.x + T.half * steer - faceX) > 0.1) continue
+    const faceX = toward > 0 ? s.x : s.x + s.w
+    if (Math.abs(p.x + T.half * toward - faceX) > 0.1) continue
     p.wall = i
-    p.wallSide = steer
+    p.wallSide = p.face = toward
+    p.vx = 0
+    if (oldWall !== i) p.vy = T.wallSlide
+    p.coyote = p.hangWindow = 0
+    p.canCut = false
     if (p.lastWall !== i) {
       p.lastWall = i
-      p.climbLeft = T.climbHeight
       p.canKick = true
     }
     if (oldWall !== i) report('wall')
