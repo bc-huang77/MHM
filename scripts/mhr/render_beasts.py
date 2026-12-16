@@ -603,6 +603,51 @@ def apply_sac_inflation(
             pb.scale = (pb.scale.x * sx, pb.scale.y * sy, pb.scale.z * sz)
 
 
+def eval_retime(u: float, keys: list[list[float]] | None) -> float:
+    """Evaluate non-linear 2D animation retiming curve [[u0, t0], [u1, t1], ...]."""
+    if not keys or len(keys) < 2:
+        return u
+    if u <= keys[0][0]:
+        return float(keys[0][1])
+    if u >= keys[-1][0]:
+        return float(keys[-1][1])
+    for i in range(1, len(keys)):
+        u0, t0 = float(keys[i - 1][0]), float(keys[i - 1][1])
+        u1, t1 = float(keys[i][0]), float(keys[i][1])
+        if u <= u1:
+            span = max(1e-6, u1 - u0)
+            frac = (u - u0) / span
+            return t0 + (t1 - t0) * frac
+    return u
+
+
+def eval_squash_stretch(u: float, keys: list[list[float]] | None) -> tuple[float, float, float]:
+    """Evaluate per-frame (sx, sy, shear_x) 2D exaggeration envelope from [[u, sx, sy, shx], ...]."""
+    if not keys:
+        return (1.0, 1.0, 0.0)
+    if len(keys) == 1:
+        k = keys[0]
+        return (float(k[1]), float(k[2]), float(k[3]) if len(k) > 3 else 0.0)
+    if u <= keys[0][0]:
+        k = keys[0]
+        return (float(k[1]), float(k[2]), float(k[3]) if len(k) > 3 else 0.0)
+    if u >= keys[-1][0]:
+        k = keys[-1]
+        return (float(k[1]), float(k[2]), float(k[3]) if len(k) > 3 else 0.0)
+    for i in range(1, len(keys)):
+        k0, k1 = keys[i - 1], keys[i]
+        u0, u1 = float(k0[0]), float(k1[0])
+        if u <= u1:
+            frac = (u - u0) / max(1e-6, u1 - u0)
+            s = frac * frac * (3.0 - 2.0 * frac)
+            sx = float(k0[1]) + (float(k1[1]) - float(k0[1])) * s
+            sy = float(k0[2]) + (float(k1[2]) - float(k0[2])) * s
+            sh0 = float(k0[3]) if len(k0) > 3 else 0.0
+            sh1 = float(k1[3]) if len(k1) > 3 else 0.0
+            return (sx, sy, sh0 + (sh1 - sh0) * s)
+    return (1.0, 1.0, 0.0)
+
+
 def compute_wroggi_pressure(clip: str, u: float) -> float:
     """Exact Wroggi poison sac pressure curve (0..1), hitting 1.0 right before exhaleTick (u=0.25 of spit)."""
     if clip == "inhale":
@@ -980,6 +1025,9 @@ def run_species(
             is_air_arc = (species != "remobra") and (clip_name in AIR_ARC_CLIPS)
             extra_clip_yaw = float(clip_cfg.get("extra_yaw_deg", 0.0))
             yaw_ramp = clip_cfg.get("yaw_ramp_deg")  # optional [u0, u1, delta_deg]
+            retime_keys = clip_cfg.get("retime_keys")  # optional [[u, t], ...]
+            squash_keys = clip_cfg.get("squash_keys")  # optional [[u, sx, sy, shx], ...]
+            smear_cfg = clip_cfg.get("smear")  # optional {frames: [...], dx_px: ..., tint: [...]}
             extra_clip_x = float(clip_cfg.get("offset_x_log", 0.0))
             extra_clip_y = float(clip_cfg.get("offset_y_log", 0.0))
             mirror_motion_yaw = bool(clip_cfg.get("reverse_frames", False))
@@ -1009,18 +1057,21 @@ def run_species(
             ctrl.rotation_euler = (0.0, 0.0, math.radians(clip_yaw_deg(0.0)))
 
             sample_fs = []
+            sample_ts = []
             for f_i in range(n_frames):
-                u = (f_i / n_frames) if is_loop else (f_i / max(1, n_frames - 1))
+                u_raw = (f_i / n_frames) if is_loop else (f_i / max(1, n_frames - 1))
+                t_warped = eval_retime(u_raw, retime_keys)
                 if mirror_motion_yaw:
-                    u = 1.0 - u
-                sample_fs.append(sf + (ef - sf) * u)
+                    t_warped = 1.0 - t_warped
+                sample_ts.append(t_warped)
+                sample_fs.append(sf + (ef - sf) * t_warped)
 
             # Pre-pass: measure raw pelvis X/Y/Z and mesh min_z across the clip
             clip_pelvis: list[Vector] = []
             clip_min_z: list[float] = []
             for f_i, f_val in enumerate(sample_fs):
-                u = (f_i / n_frames) if is_loop else (f_i / max(1, n_frames - 1))
-                ctrl.rotation_euler = (0.0, 0.0, math.radians(clip_yaw_deg(u)))
+                t_w = sample_ts[f_i]
+                ctrl.rotation_euler = (0.0, 0.0, math.radians(clip_yaw_deg(t_w)))
                 scene.frame_set(int(math.floor(f_val)), subframe=f_val - math.floor(f_val))
                 bpy.context.view_layer.update()
                 pv = get_bone_world_pos(arm, pelvis_bone)
@@ -1036,6 +1087,7 @@ def run_species(
 
             for f_i, f_val in enumerate(sample_fs):
                 u = (f_i / n_frames) if is_loop else (f_i / max(1, n_frames - 1))
+                t_w = sample_ts[f_i]
                 label = f"{clip_name} {f_i}"
                 pass_filename = f"frame_{frame_global_idx:04d}.npz"
 
@@ -1048,7 +1100,7 @@ def run_species(
                     if bname in arm.pose.bones:
                         arm.pose.bones[bname].scale = (1.0, 1.0, 1.0)
 
-                ctrl.rotation_euler = (0.0, 0.0, math.radians(clip_yaw_deg(u)))
+                ctrl.rotation_euler = (0.0, 0.0, math.radians(clip_yaw_deg(t_w)))
                 scene.frame_set(int(math.floor(f_val)), subframe=f_val - math.floor(f_val))
                 bpy.context.view_layer.update()
 
@@ -1215,6 +1267,15 @@ def run_species(
                     emit=emit_srgb,
                 )
 
+                sx, sy, shx = eval_squash_stretch(u, squash_keys)
+                frame_smear = None
+                if smear_cfg and f_i in smear_cfg.get("frames", []):
+                    frame_smear = {
+                        "dx_px": float(smear_cfg.get("dx_px", -10.0)),
+                        "band_y_log": smear_cfg.get("band_y_log", [15.0, 115.0]),
+                        "tint": smear_cfg.get("tint", [255, 190, 96]),
+                    }
+
                 frames_meta.append({
                     "index": frame_global_idx,
                     "clip": clip_name,
@@ -1224,6 +1285,8 @@ def run_species(
                     "grounded": grounded_frame,
                     "markers": frame_markers,
                     "feet": feet_proj,
+                    "squash": [round(sx, 4), round(sy, 4), round(shx, 4)],
+                    "smear": frame_smear,
                 })
                 frame_global_idx += 1
 

@@ -11,6 +11,7 @@ import { hunter } from './actor.ts'
 import { halo, path, type Context, type Art } from './assets.ts'
 import type { Effects } from './effects.ts'
 import { CombatVfx } from './combat-vfx.ts'
+import { MotionJuice, type BeastTransform, type HunterTransform } from './motion-juice.ts'
 import { ArenaCamera, ripple, shelf, splashes } from './arena.ts'
 
 const { cos, sin, PI } = Math
@@ -248,24 +249,37 @@ function drawGroundShadow(c: Context, e: Beast, x: number) {
   }
 }
 
-function drawBeast(c: Context, art: Art, e: Beast, t: number) {
+function drawBeast(c: Context, art: Art, e: Beast, t: number, xf: BeastTransform) {
   if (!e.hp && e.age >= e.duration && !e.boss) return
   const s = sheets[e.kind]
   const frame = e.clock ? e.frame : frameOf(e.kind, 'idle', (t / (e.flying ? 0.41 : 1.3)) % 1)
-  const x = Math.round(e.x),
-    y = Math.round(e.y)
+  const x = Math.round(e.x + xf.ox),
+    y = Math.round(e.y + xf.oy)
   c.save()
   if (!e.hp) c.globalAlpha = 1 - e.fraction * (e.boss ? 0.27 : 1)
   drawGroundShadow(c, e, x)
   if (e.phase === 'roar') halo(c, e.head.x, e.head.y, 130, '#ff7d4d66')
   c.save()
   c.translate(x, y)
-  c.scale(e.face, 1)
+  c.scale(e.face * xf.sx, xf.sy)
   c.imageSmoothingEnabled = false
-  if (e.flash > 0) c.filter = e.flash > 5 ? 'brightness(2.7) saturate(.7)' : 'brightness(1.35)'
-  else if (e.enraged) c.filter = 'saturate(1.3) contrast(1.08)'
-  c.shadowColor = '#07112477'
-  c.shadowBlur = 4
+  if (e.flash > 0) {
+    // Crisp 2-beat impact flash: blinding white-gold frames -> sharp colored decay
+    if (e.flash > 7) c.filter = 'brightness(3.0) contrast(1.15) saturate(0.45)'
+    else if (e.flash > 4)
+      c.filter =
+        xf.flashKind === 'rupture'
+          ? 'brightness(1.75) saturate(1.7) hue-rotate(-18deg)'
+          : xf.flashKind === 'weak' || xf.flashKind === 'break' || xf.flashKind === 'slain'
+            ? 'brightness(1.8) saturate(1.55)'
+            : 'brightness(1.55) saturate(1.2)'
+    else c.filter = 'brightness(1.22)'
+  } else if (e.enraged) {
+    const heat = 1.24 + 0.08 * sin(t * 9)
+    c.filter = `saturate(${heat.toFixed(2)}) contrast(1.1)`
+  }
+  c.shadowColor = e.enraged && e.hp > 0 ? '#ff552455' : '#07112477'
+  c.shadowBlur = e.enraged && e.hp > 0 ? 7 : 4
   c.shadowOffsetY = 3
   c.drawImage(
     art[e.kind],
@@ -329,7 +343,15 @@ function drawBeast(c: Context, art: Art, e: Beast, t: number) {
   c.restore()
 }
 
-function fighter(c: Context, art: Art, p: Hunter, f: Fight, t: number, movingFrame: number) {
+function fighter(
+  c: Context,
+  art: Art,
+  p: Hunter,
+  f: Fight,
+  t: number,
+  movingFrame: number,
+  hxf: HunterTransform,
+) {
   const { action, guard, hurt, invincible } = f
   const fallen = f.life === 0
   const pose = fallen
@@ -350,12 +372,21 @@ function fighter(c: Context, art: Art, p: Hunter, f: Fight, t: number, movingFra
   if (f.poison && !fallen) halo(c, p.x, p.y - 24, 65, '#dd41ffae')
   if (f.dodging) halo(c, p.x, p.y - 17, 49, '#62fff799')
   if (pose === undefined) {
-    hunter(c, art, p, t, movingFrame)
+    if (hxf.ox || Math.abs(hxf.sx - 1) > 0.005) {
+      c.save()
+      c.translate(Math.round(p.x + hxf.ox), Math.round(p.y))
+      c.scale(hxf.sx, hxf.sy)
+      c.translate(-Math.round(p.x), -Math.round(p.y))
+      hunter(c, art, p, t, movingFrame)
+      c.restore()
+    } else {
+      hunter(c, art, p, t, movingFrame)
+    }
   } else {
-    if (p.grounded) ripple(c, p.x, p.y + 2, 30, '#0b1a29b5')
+    if (p.grounded) ripple(c, p.x + hxf.ox, p.y + 2, 30, '#0b1a29b5')
     const behind = pose >= 134 && pose <= 139
-    c.translate(Math.round(p.x), Math.round(p.y))
-    c.scale(1.375 * p.face, 1.375)
+    c.translate(Math.round(p.x + hxf.ox), Math.round(p.y))
+    c.scale(1.375 * p.face * hxf.sx, 1.375 * hxf.sy)
     if (fallen) c.rotate(0.08)
     if (guard) halo(c, 21, -28, 35, f.perfect ? '#ffdd8999' : '#75ebff77')
     const layer = (image: HTMLImageElement) =>
@@ -378,6 +409,9 @@ type Label = Point & { age: number; value: string; color: string; size: number }
 export class BattleScene {
   private camera = new ArenaCamera()
   private vfx = new CombatVfx()
+  private juice = new MotionJuice()
+  private fight: Fight
+  private lastHunter?: Hunter
   private ground: HTMLCanvasElement
   private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   private shake = 0
@@ -385,11 +419,13 @@ export class BattleScene {
   private labels: Label[] = []
   private idle = 0
   constructor(art: Art, f: Fight) {
+    this.fight = f
     this.ground = shelf(art, f.isBoss)
   }
 
   signal(e: Signal) {
     this.vfx.signal(e)
+    if (this.lastHunter) this.juice.signal(e, this.fight, this.lastHunter, this.reduced)
     const { type, x, y } = e
     const player = type === 'venom' || type === 'wound' || type === 'guard'
     if (type === 'wound') this.hit = 0.24
@@ -433,29 +469,46 @@ export class BattleScene {
       })
     }
     if (this.reduced) return
-    if (type === 'wound' || type === 'parry' || type === 'slain') this.shake = 5.2
-    else if (type === 'weak' || type === 'break' || type === 'roar') this.shake = 3.4
-    else if (type === 'cut') this.shake = Math.max(this.shake, 1.75)
+    if (type === 'wound' || type === 'parry' || type === 'slain' || type === 'rupture') this.shake = 6.2
+    else if (type === 'weak' || type === 'break' || type === 'roar') this.shake = 4.2
+    else if (type === 'cut') this.shake = Math.max(this.shake, 1.9)
   }
 
   draw(c: Context, art: Art, f: Fight, p: Hunter, dt: number, frame: number, effects: Effects) {
+    this.fight = f
+    this.lastHunter = p
     const cam = this.camera
     cam.track(f, p, dt)
     this.idle += dt
     const t = this.idle
+    this.vfx.update(f, dt)
+    this.juice.update(f, p, dt, this.reduced)
     cam.background(c, art, f, t)
     c.save()
     this.shake *= Math.exp(-dt * 18)
-    cam.enter(c, { x: sin(t * 133) * this.shake, y: cos(t * 84) * this.shake * 0.76 })
-    this.vfx.update(f, dt)
+    cam.enter(
+      c,
+      {
+        x: sin(t * 133) * this.shake + this.juice.kickX,
+        y: cos(t * 84) * this.shake * 0.76 + this.juice.kickY,
+      },
+      1 + this.juice.zoomPunch,
+    )
     c.drawImage(this.ground, -260, floor - 80)
     splashes(c, t, f.isBoss)
+    this.juice.drawContrastDim(c)
     this.vfx.drawBack(c, f)
     for (const e of f.enemies) telegraph(c, e, t)
-    for (const e of f.enemies) drawBeast(c, art, e, t)
+    this.juice.drawBeastGhosts(c, art)
+    for (const e of f.enemies) {
+      const xf = this.juice.beastTransform(e, f, t, this.reduced)
+      drawBeast(c, art, e, t, xf)
+      if (xf.predatorGlint > 0.04) this.juice.drawPredatorGlint(c, e, xf.predatorGlint)
+    }
     this.vfx.drawFront(c, f, t)
     venom(c, art, f, t)
-    fighter(c, art, p, f, t, frame)
+    this.juice.drawHunterGhosts(c, art)
+    fighter(c, art, p, f, t, frame, this.juice.hunterTransform(f, t, this.reduced))
     effects.draw(c, dt)
     c.textAlign = 'center'
     c.lineJoin = 'round'
@@ -474,6 +527,7 @@ export class BattleScene {
     }
     this.labels = this.labels.filter((v) => v.age < 0.67)
     c.restore()
+    this.juice.drawScreenRim(c)
     if (this.hit > 0) {
       this.hit = Math.max(0, this.hit - dt)
       const g = c.createRadialGradient(640, 360, 200, 640, 360, 731)

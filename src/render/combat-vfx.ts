@@ -93,6 +93,7 @@ type Track = {
   spinSprayCd: number
   braked: boolean
   sporeCd: number
+  emberCd: number
 }
 
 function snap(v: number) {
@@ -794,6 +795,7 @@ export class CombatVfx {
           spinSprayCd: 0,
           braked: false,
           sporeCd: 0,
+          emberCd: 0,
         }
         this.tracks.set(e, tr)
       }
@@ -983,6 +985,30 @@ export class CombatVfx {
             inner: '#ffffff',
           })
           this.spawnSplashDroplets(m.x, m.y, 12, e.face, 240, '#fe8fff')
+        }
+      }
+
+      // Enraged Wroggi rising rage embers aura
+      if (e.boss && e.enraged && e.hp > 0) {
+        tr.emberCd -= step
+        if (tr.emberCd <= 0) {
+          tr.emberCd = 0.055
+          const sx = e.x + (this.rng() - 0.35) * 145 * e.face
+          const sy = e.y - 38 - this.rng() * 88
+          this.streaks.push({
+            x: sx,
+            y: sy,
+            vx: (this.rng() - 0.5) * 34 - e.face * 18,
+            vy: -78 - this.rng() * 72,
+            len: 4 + this.rng() * 5,
+            w: 2,
+            age: 0,
+            life: 0.32 + this.rng() * 0.24,
+            color: this.rng() < 0.35 ? '#fff3b0' : this.rng() < 0.72 ? '#ff8b3d' : '#ff4d2e',
+            gravity: -40,
+            drag: 1.2,
+            back: this.rng() < 0.4,
+          })
         }
       }
 

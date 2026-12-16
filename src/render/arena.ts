@@ -139,9 +139,9 @@ export class ArenaCamera {
     c.globalAlpha = 1
   }
 
-  enter(c: Context, shake: Point) {
+  enter(c: Context, shake: Point, zoomMul = 1) {
     c.translate(Math.round(640 + shake.x), Math.round(this.ground + shake.y))
-    c.scale(this.zoom, this.zoom)
+    c.scale(this.zoom * zoomMul, this.zoom * zoomMul)
     c.translate(-Math.round(this.center), -floor)
   }
 }

@@ -191,9 +191,17 @@ export class Fight {
       if (!strike) continue
       const weak = e.boss && strike.part === 0
       const damage = Math.round(strike.beat.power * (weak ? 1.4 : 1))
+      const wasWeakened = e.weakened
+      const wasBroken = e.phase === 'break'
       e.hurt(damage, strike.beat.stagger, this.events, weak)
       this.events.push({ type: weak ? 'weak' : 'cut', ...strike.pos, amount: damage })
-      this.freeze = Math.max(this.freeze, damage >= 25 ? 7 : 4)
+      let hold = damage >= 25 ? 7 : 4
+      if (weak) hold = Math.max(hold, 6)
+      if (!wasWeakened && e.weakened && e.hp) hold = Math.max(hold, 12)
+      if (!wasBroken && e.phase === 'break' && e.boss) hold = Math.max(hold, 10)
+      if (!e.hp && (e.boss || (this.wave > 1 && this.enemies.every((other) => !other.hp))))
+        hold = Math.max(hold, 14)
+      this.freeze = Math.max(this.freeze, hold)
       this.chain++
       this.hits++
       this.chainTime = 128

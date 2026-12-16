@@ -64,6 +64,110 @@ def adjust_albedo_srgb(rgb: np.ndarray, style: dict[str, Any]) -> np.ndarray:
     return np.clip(x * 255.0 + lift, 0.0, 255.0)
 
 
+def warp_passes_2x(
+    diff: np.ndarray,
+    norm: np.ndarray,
+    z_log: np.ndarray,
+    alpha: np.ndarray,
+    emit: np.ndarray | None,
+    ox2: float,
+    oy2: float,
+    sx: float,
+    sy: float,
+    shx: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray | None]:
+    """Pivot-anchored 2x squash/stretch/shear BEFORE shading & outline so pixels stay razor-crisp."""
+    if abs(sx - 1.0) < 1e-4 and abs(sy - 1.0) < 1e-4 and abs(shx) < 1e-4:
+        return diff, norm, z_log, alpha, emit
+    h2, w2 = alpha.shape
+    yy, xx = np.mgrid[0:h2, 0:w2].astype(np.float32)
+    dx = xx - ox2
+    dy_up = oy2 - yy
+    src_y_up = dy_up / sy
+    src_x = ox2 + (dx - shx * src_y_up) / sx
+    src_y = oy2 - src_y_up
+
+    xi = np.rint(src_x).astype(np.int32)
+    yi = np.rint(src_y).astype(np.int32)
+    valid = (xi >= 0) & (xi < w2) & (yi >= 0) & (yi < h2)
+    xi_c = np.clip(xi, 0, w2 - 1)
+    yi_c = np.clip(yi, 0, h2 - 1)
+
+    w_alpha = np.where(valid, alpha[yi_c, xi_c], 0).astype(alpha.dtype)
+    w_diff = np.where(valid[..., None], diff[yi_c, xi_c], 0).astype(diff.dtype)
+    w_norm = np.where(valid[..., None], norm[yi_c, xi_c], np.array([0.0, 0.0, 1.0], dtype=norm.dtype)).astype(norm.dtype)
+    w_z = np.where(valid, z_log[yi_c, xi_c], -1e4).astype(z_log.dtype)
+    w_emit = np.where(valid[..., None], emit[yi_c, xi_c], 0).astype(emit.dtype) if emit is not None else None
+    return w_diff, w_norm, w_z, w_alpha, w_emit
+
+
+def apply_tail_smear_2x(
+    diff: np.ndarray,
+    norm: np.ndarray,
+    z_log: np.ndarray,
+    alpha: np.ndarray,
+    emit: np.ndarray | None,
+    oy2: float,
+    ratio: float,
+    smear: dict[str, Any] | None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray | None]:
+    """Composite crisp 2-step pixel-art horizontal motion smear echoes BEFORE outline & downsample."""
+    if not smear:
+        return diff, norm, z_log, alpha, emit
+    h2, w2 = alpha.shape
+    dx2 = int(round(float(smear.get("dx_px", -10.0)) * 2.0))
+    if dx2 == 0:
+        return diff, norm, z_log, alpha, emit
+    y_lo_log, y_hi_log = smear.get("band_y_log", [15.0, 115.0])
+    y_top = max(0, int(round(oy2 - y_hi_log * ratio * 2.0)))
+    y_bot = min(h2, int(round(oy2 - y_lo_log * ratio * 2.0)))
+    tint = np.array(smear.get("tint", [255, 190, 96]), dtype=np.float32)
+
+    out_diff = diff.copy()
+    out_norm = norm.copy()
+    out_z = z_log.copy()
+    out_alpha = alpha.copy()
+    out_emit = emit.copy() if emit is not None else None
+
+    src_fg = alpha.astype(bool)
+    band_mask = np.zeros((h2, w2), dtype=bool)
+    band_mask[y_top:y_bot, :] = True
+
+    # Two stepped hard-edged echoes (inner strong warm echo, outer crisp tail streak)
+    for step_idx, (mult, blend_t, z_bias) in enumerate([(1.0, 0.55, -2.5), (1.85, 0.78, -5.0)]):
+        shift = int(round(dx2 * mult))
+        if shift == 0 or abs(shift) >= w2:
+            continue
+        shifted_fg = np.zeros_like(src_fg)
+        shifted_diff = np.zeros_like(diff)
+        shifted_norm = np.zeros_like(norm)
+        shifted_z = np.full_like(z_log, -1e4)
+        if shift > 0:
+            shifted_fg[:, shift:] = src_fg[:, :-shift]
+            shifted_diff[:, shift:] = diff[:, :-shift]
+            shifted_norm[:, shift:] = norm[:, :-shift]
+            shifted_z[:, shift:] = z_log[:, :-shift]
+        else:
+            s = -shift
+            shifted_fg[:, :-s] = src_fg[:, s:]
+            shifted_diff[:, :-s] = diff[:, s:]
+            shifted_norm[:, :-s] = norm[:, s:]
+            shifted_z[:, :-s] = z_log[:, s:]
+
+        # Keep outer echo strictly sleek (every 2nd 2x row pair tapered) and away from borders
+        border_safe = np.zeros((h2, w2), dtype=bool)
+        border_safe[4 : h2 - 4, 4 : w2 - 4] = True
+        add_mask = (~out_alpha.astype(bool)) & shifted_fg & band_mask & border_safe
+        if not np.any(add_mask):
+            continue
+        smear_rgb = np.clip(shifted_diff.astype(np.float32) * (1.0 - blend_t) + tint * blend_t, 0, 255).astype(np.uint8)
+        out_diff[add_mask] = smear_rgb[add_mask]
+        out_norm[add_mask] = shifted_norm[add_mask]
+        out_z[add_mask] = shifted_z[add_mask] + z_bias
+        out_alpha[add_mask] = 1
+    return out_diff, out_norm, out_z, out_alpha, out_emit
+
+
 def stylize_frame(
     diff_srgb: np.ndarray,
     norm_cam: np.ndarray,
@@ -416,6 +520,17 @@ def process_species(species: str, style_override: dict[str, Any] | None = None) 
         alpha = data["alpha"]
         emit_srgb = data["emit"] if "emit" in data.files else None
 
+        # V3 pre-pixelization squash/stretch/shear & crisp pixel smear in 2x space!
+        sq = finfo.get("squash", [1.0, 1.0, 0.0])
+        sx, sy, shx = float(sq[0]), float(sq[1]), float(sq[2])
+        ox2, oy2 = ox * ratio * 2.0, oy * ratio * 2.0
+        diff_srgb, norm_cam, z_log, alpha, emit_srgb = warp_passes_2x(
+            diff_srgb, norm_cam, z_log, alpha, emit_srgb, ox2, oy2, sx, sy, shx
+        )
+        diff_srgb, norm_cam, z_log, alpha, emit_srgb = apply_tail_smear_2x(
+            diff_srgb, norm_cam, z_log, alpha, emit_srgb, oy2, ratio, finfo.get("smear")
+        )
+
         frame = stylize_frame(diff_srgb, norm_cam, z_log, alpha, emit_srgb, style)
         assert frame.shape == (h, w, 4), f"Frame {idx} shape {frame.shape} != {(h, w, 4)}"
 
@@ -426,9 +541,9 @@ def process_species(species: str, style_override: dict[str, Any] | None = None) 
         if len(ys) > 0:
             bottom_px = int(ys.max())
             if style.get("auto_snap_ground", True) and finfo.get("grounded", False):
-                # Snap lowest opaque pixel directly onto floor_py (max ±2px micro-correction)
+                # Snap lowest opaque pixel directly onto floor_py (max ±4px micro-correction)
                 diff_y = floor_py - bottom_px
-                if abs(diff_y) <= 3 and bottom_px + diff_y < h - 1 and int(ys.min()) + diff_y > 0:
+                if abs(diff_y) <= 4 and bottom_px + diff_y < h - 1 and int(ys.min()) + diff_y > 0:
                     frame = shift_frame_y(frame, diff_y)
                     dy_shift = diff_y
                     ys, xs = np.where(frame[..., 3] > 0)
@@ -449,12 +564,17 @@ def process_species(species: str, style_override: dict[str, Any] | None = None) 
         gy = (idx // cols) * h
         atlas_arr[gy : gy + h, gx : gx + w] = frame
 
-        # Build marker tuple (adjust Y by -dy_shift / ratio if snapped)
+        # Build marker tuple (apply exact squash/stretch/shear transform + ground snap dy_shift)
         dy_log = -dy_shift / ratio
         pts = list(finfo["markers"])
+        pair_count = 6 if species == "wroggi" else 3
+        if abs(sx - 1.0) > 1e-4 or abs(sy - 1.0) > 1e-4 or abs(shx) > 1e-4:
+            for p_i in range(pair_count):
+                lx_old = float(pts[p_i * 2])
+                ly_old = float(pts[p_i * 2 + 1])
+                pts[p_i * 2] = int(round(lx_old * sx + ly_old * shx))
+                pts[p_i * 2 + 1] = int(round(ly_old * sy))
         if dy_shift != 0:
-            # Adjust Y coordinates of all (x, y) pairs in marker list
-            pair_count = 6 if species == "wroggi" else 3
             for p_i in range(pair_count):
                 pts[p_i * 2 + 1] = int(round(pts[p_i * 2 + 1] + dy_log))
 
@@ -505,10 +625,70 @@ def process_species(species: str, style_override: dict[str, Any] | None = None) 
     return summary
 
 
+def draw_v3_tension_review(out_path: Path) -> None:
+    """Create a V3 visual tension showcase sheet highlighting squash, stretch, smear, and snappy breakdowns."""
+    rows_spec = [
+        ("Wroggi Pounce: crouch(coil) -> pounce(stretch) -> settle(squash)", "wroggi", [("crouch", 5), ("pounce", 1), ("pounce", 3), ("settle", 0), ("settle", 5)]),
+        ("Wroggi Spin: coil -> peak tail-whip stretch + pixel smear", "wroggi", [("coil", 5), ("spin", 4), ("spin", 5), ("spin", 6), ("spin", 7)]),
+        ("Wroggi Poison & Roar: sac swell -> low spit -> skyward roar", "wroggi", [("inhale", 10), ("spit", 3), ("roar", 1), ("roar", 4), ("tackle", 2)]),
+        ("Jagras Bite: deep coil -> explosive lunge stretch -> landing squash", "jagras", [("crouch", 5), ("pounce", 1), ("pounce", 3), ("settle", 0), ("stagger", 1)]),
+        ("Remobra Aerial: power flap -> coil -> dart snap -> stagger", "remobra", [("idle", 2), ("crouch", 8), ("spit", 2), ("settle", 1), ("stagger", 1)]),
+    ]
+    cell_w, cell_h = 340, 210
+    canvas = Image.new("RGB", (cell_w * 5, cell_h * len(rows_spec) + 24 * len(rows_spec)), "#203647")
+    d = ImageDraw.Draw(canvas)
+
+    loaded: dict[str, tuple[dict[str, Any], Image.Image]] = {}
+    for sp in ("wroggi", "jagras", "remobra"):
+        mp = PASSES_DIR / sp / "meta.json"
+        wp = ASSETS_OUT / f"{sp}.webp"
+        if mp.exists() and wp.exists():
+            loaded[sp] = (json.loads(mp.read_text(encoding="utf-8")), Image.open(wp).convert("RGBA"))
+
+    y_cur = 0
+    for title, sp, picks in rows_spec:
+        d.rectangle((0, y_cur, cell_w * 5, y_cur + 24), fill="#132332")
+        d.text((10, y_cur + 5), title, fill="#ffe699")
+        y_cur += 24
+        if sp not in loaded:
+            y_cur += cell_h
+            continue
+        meta, im = loaded[sp]
+        s = meta["sheet"]
+        w, h, ox, oy, ratio, cols = int(s["w"]), int(s["h"]), float(s["x"]), float(s["y"]), float(s["ratio"]), int(s["columns"])
+        lookup = {(f["clip"], f["clip_frame"]): f for f in meta["frames"]}
+        for col_i, (clip, cf) in enumerate(picks):
+            x0, y0 = col_i * cell_w, y_cur
+            d.rectangle((x0, y0, x0 + cell_w - 1, y0 + cell_h - 1), outline="#335368")
+            finfo = lookup.get((clip, cf))
+            if not finfo:
+                continue
+            idx = finfo["index"]
+            cell = im.crop(((idx % cols) * w, (idx // cols) * h, (idx % cols + 1) * w, (idx // cols + 1) * h))
+            # Scale proportionally to fit cell_w x cell_h with padding
+            scale = min((cell_w - 12) / w, (cell_h - 22) / h)
+            nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
+            resized = cell.resize((nw, nh), Image.Resampling.NEAREST)
+            px = x0 + (cell_w - nw) // 2
+            py = y0 + (cell_h - nh) // 2 + 6
+            floor_y = py + round(oy * ratio * scale)
+            if sp != "remobra":
+                d.line((x0 + 2, floor_y, x0 + cell_w - 2, floor_y), fill="#ffd26e", width=1)
+            canvas.paste(resized, (px, py), resized)
+            sq = finfo.get("squash", [1.0, 1.0, 0.0])
+            sm = " +SMEAR" if finfo.get("smear") else ""
+            d.text((x0 + 6, y0 + 4), f"{clip} {cf} ({sq[0]:.2f}x,{sq[1]:.2f}y){sm}", fill="white")
+        y_cur += cell_h
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out_path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("species", nargs="*", default=["jagras", "remobra", "wroggi"])
     parser.add_argument("--lineup", action="store_true", help="Also generate v1-scale-lineup.png")
+    parser.add_argument("--v3-review", action="store_true", help="Also generate v3-tension-review.png")
     parser.add_argument("--style-json", type=Path, help="Optional JSON style override")
     args = parser.parse_args()
 
@@ -519,6 +699,10 @@ def main() -> None:
         lineup_path = COMBAT_CACHE / "v1-scale-lineup.png"
         draw_scale_lineup(lineup_path)
         print("Saved scale lineup:", lineup_path)
+    if args.v3_review:
+        v3_path = COMBAT_CACHE / "v3-tension-review.png"
+        draw_v3_tension_review(v3_path)
+        print("Saved V3 tension review:", v3_path)
 
 
 if __name__ == "__main__":
