@@ -3,10 +3,10 @@ import { clamp, TAU, type Point } from '../core/math.ts'
 import type { Signal } from '../core/trial.ts'
 import { floor } from '../levels/arenas.ts'
 import { frameOf, sheets } from '../combat/atlas.ts'
-import type { Beast } from '../combat/enemies.ts'
+import { attacks, exhaleTick, type Beast } from '../combat/enemies.ts'
 import type { Fight } from '../combat/fight.ts'
-import { drift, plume, radius } from '../combat/venom.ts'
-import { exhaleTick } from '../combat/enemies.ts'
+import { drift, plume, radius, type Mist } from '../combat/venom.ts'
+import { wroggiPoints } from '../combat/wroggi-points.ts'
 import { hunter } from './actor.ts'
 import { halo, path, type Context, type Art } from './assets.ts'
 import type { Effects } from './effects.ts'
@@ -52,11 +52,135 @@ function smoke(
   c.restore()
 }
 
+function traceSweepHull(c: Context, x0: number, r0: number, x1: number, r1: number) {
+  const dx = x1 - x0
+  const d = Math.abs(dx)
+  if (d <= Math.abs(r1 - r0) + 1) {
+    const cx = r1 >= r0 ? x1 : x0
+    const r = Math.max(r0, r1)
+    c.beginPath()
+    c.arc(cx, 0, r, 0, TAU)
+    c.closePath()
+    return
+  }
+  const base = Math.atan2(0, dx)
+  const beta = Math.acos(clamp((r0 - r1) / d, -1, 1))
+  c.beginPath()
+  c.arc(x0, 0, r0, base + beta, base - beta, false)
+  c.arc(x1, 0, r1, base - beta, base + beta, false)
+  c.closePath()
+}
+
+function warnVenomSweep(c: Context, b: Beast, u: number, t: number) {
+  const spitOrigin = wroggiPoints[frameOf('wroggi', 'spit', exhaleTick / attacks.spit.strike)]
+  const startX = b.x + spitOrigin[2] * b.face
+  const startY = floor - spitOrigin[3]
+  const startR = radius * 0.16
+  const endX = b.target
+  const endR = radius
+  const dir = Math.sign(endX - startX) || b.face
+  const span = Math.abs(endX - startX)
+  const color = '#fe8fff'
+
+  // 1. Unified ground footprint: exact swept convex hull from lowered muzzle to landing pool.
+  c.save()
+  c.translate(0, floor - 1)
+  c.scale(1, 0.18)
+  traceSweepHull(c, startX, startR, endX, endR)
+  c.fillStyle = '#41184bbb'
+  c.fill()
+  c.strokeStyle = color
+  c.lineWidth = 6
+  c.stroke()
+
+  // Distinct inner lingering-pool ring & charge fill at b.target.
+  if (span > endR - startR + 1) {
+    c.save()
+    c.setLineDash([12, 10])
+    c.beginPath()
+    c.arc(endX, 0, endR, 0, TAU)
+    c.strokeStyle = '#fe8fff90'
+    c.lineWidth = 4
+    c.stroke()
+    c.restore()
+  }
+  c.beginPath()
+  c.arc(endX, 0, Math.max(0, endR * u), 0, TAU)
+  c.strokeStyle = '#ffd2ff'
+  c.lineWidth = 6
+  c.stroke()
+  c.restore()
+
+  // 2. Crisp ground boundary ticks at muzzle-start rear edge and pool far edge.
+  const nearEdge = startX - dir * startR
+  const farEdge = endX + dir * endR
+  c.fillStyle = color
+  c.fillRect(Math.round(nearEdge) - 1, floor - 10, 3, 16)
+  c.fillRect(Math.round(farEdge) - 1, floor - 10, 3, 16)
+
+  // 3. Flowing forward chevrons along the jet corridor showing active breath travel direction.
+  if (span > 24) {
+    c.save()
+    c.strokeStyle = '#ffd2ff'
+    c.lineWidth = 2.5
+    const count = Math.max(2, Math.min(5, Math.floor(span / 68)))
+    for (let i = 0; i < count; i++) {
+      const p = (t * 2.1 + i / count) % 1
+      const cx = startX + (endX - startX) * (0.08 + 0.82 * p)
+      const alpha = Math.sin(p * PI) * (0.45 + 0.45 * u)
+      c.globalAlpha = alpha
+      path(c, [
+        [cx - dir * 8, floor - 9],
+        [cx + dir * 4, floor - 4],
+        [cx - dir * 8, floor + 1],
+      ])
+      c.stroke()
+    }
+    c.restore()
+  }
+
+  // 4. Subtle muzzle-to-corridor aim cue & low-altitude breath ceiling so jump/behind escapes read clearly.
+  c.save()
+  c.strokeStyle = '#fe8fff88'
+  c.lineWidth = 2
+  c.setLineDash([5, 7])
+  path(c, [
+    [b.mouth.x, b.mouth.y],
+    [startX, startY],
+    [startX, floor - 4],
+  ])
+  c.stroke()
+  c.strokeStyle = '#fe8fff4a'
+  path(c, [
+    [startX, startY - 6],
+    [endX, floor - 73],
+  ])
+  c.stroke()
+  c.setLineDash([])
+  c.restore()
+}
+
+function warnVenomDrift(c: Context, fog: Mist) {
+  if (fog.age >= drift) return
+  const g = plume(fog)
+  const remain = clamp(1 - fog.age / drift, 0, 1)
+  c.save()
+  c.globalAlpha = remain * 0.72
+  c.translate(0, floor - 1)
+  c.scale(1, 0.18)
+  traceSweepHull(c, g.x, g.r, fog.x, radius)
+  c.fillStyle = '#41184b88'
+  c.fill()
+  c.strokeStyle = '#fe8fff'
+  c.lineWidth = 5
+  c.stroke()
+  c.restore()
+}
+
 function venom(c: Context, art: Art, f: Fight, t: number) {
   const b = f.boss
   if (b?.attack === 'spit' && (b.phase === 'wind' || (b.phase === 'strike' && b.age < exhaleTick))) {
     const p = b.mouth
-    warn(c, b.target, radius, b.phase === 'wind' ? b.fraction : 1, true)
     // Keep the throat visible as pressure builds. Only wisps escape from the nostrils.
     for (let i = 0; i < 3; i++) {
       const u = (t * 1.6 + i / 3) % 1
@@ -499,6 +623,14 @@ export class BattleScene {
     this.juice.drawContrastDim(c)
     this.vfx.drawBack(c, f)
     for (const e of f.enemies) telegraph(c, e, t)
+    const boss = f.boss
+    if (
+      boss?.attack === 'spit' &&
+      (boss.phase === 'wind' || (boss.phase === 'strike' && boss.age < exhaleTick))
+    ) {
+      warnVenomSweep(c, boss, boss.phase === 'wind' ? boss.fraction : 1, t)
+    }
+    for (const fog of f.mist) warnVenomDrift(c, fog)
     this.juice.drawBeastGhosts(c, art)
     for (const e of f.enemies) {
       const xf = this.juice.beastTransform(e, f, t, this.reduced)
