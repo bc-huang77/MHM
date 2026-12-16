@@ -8,6 +8,8 @@
 /.codex/openai-compatible-imagegen/
 *.log
 *.tsbuildinfo
+__pycache__/
+*.pyc
 .env
 .env.*
 .DS_Store

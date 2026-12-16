@@ -185,6 +185,57 @@ function telegraph(c: Context, e: Beast, t: number) {
   }
 }
 
+function drawGroundShadow(c: Context, e: Beast, x: number) {
+  if (e.flying) {
+    const alt = Math.max(0, floor - (e.y + 22))
+    const a = clamp(1 - alt / 220, 0.25, 1)
+    ripple(c, x, floor + 1, 62 * (0.65 + 0.35 * a), '#071126', 0.36 * a)
+    const touch = clamp(1 - alt / 18, 0, 1)
+    if (touch > 0.01) ripple(c, x, floor + 1, 52, '#040b1c', 0.52 * touch)
+    return
+  }
+  const lift = Math.max(0, floor - e.y)
+  const sprawl = e.phase === 'down' ? clamp((e.fraction - 0.35) / 0.3, 0, 1) : 0
+  if (e.boss) {
+    const a = clamp(1 - lift / 145, 0.42, 1)
+    const touch = clamp(1 - lift / 20, 0, 1)
+    const bodyX = x * 0.74 + e.shoulder.x * 0.26
+    const footX = x + (5 + sprawl * 12) * e.face
+    ripple(c, bodyX, floor + 1, (124 + sprawl * 42) * a, '#071126', 0.44 * a)
+    if (touch > 0.01) {
+      ripple(c, footX, floor + 1, 62 + sprawl * 84, '#040b1c', 0.58 * touch)
+      c.save()
+      c.globalAlpha *= 0.68 * touch
+      c.fillStyle = '#030816'
+      const half = Math.round(44 + sprawl * 76)
+      c.fillRect(Math.round(footX - half), floor, half * 2, 3)
+      c.restore()
+    }
+    return
+  }
+  // Quadruped Jagras: hind stance near x - 14*face, forepaws near x + 56*face.
+  const a = clamp(1 - lift / 115, 0.42, 1)
+  const touch = clamp(1 - lift / 15, 0, 1)
+  const centerX = x + 22 * e.face
+  ripple(c, centerX, floor + 1, (76 + sprawl * 14) * a, '#071126', 0.43 * a)
+  if (touch > 0.01) {
+    if (sprawl > 0.4) {
+      ripple(c, centerX, floor + 1, 72, '#040b1c', 0.56 * touch)
+    } else {
+      const hindX = x - 14 * e.face
+      const foreX = x + 54 * e.face
+      ripple(c, hindX, floor + 1, 24, '#040b1c', 0.54 * touch)
+      ripple(c, foreX, floor + 1, 27, '#040b1c', 0.56 * touch)
+      c.save()
+      c.globalAlpha *= 0.64 * touch
+      c.fillStyle = '#030816'
+      c.fillRect(Math.round(hindX - 15), floor, 30, 2)
+      c.fillRect(Math.round(foreX - 17), floor, 34, 2)
+      c.restore()
+    }
+  }
+}
+
 function drawBeast(c: Context, art: Art, e: Beast, t: number) {
   if (!e.hp && e.age >= e.duration && !e.boss) return
   const s = sheets[e.kind]
@@ -193,10 +244,7 @@ function drawBeast(c: Context, art: Art, e: Beast, t: number) {
     y = Math.round(e.y)
   c.save()
   if (!e.hp) c.globalAlpha = 1 - e.fraction * (e.boss ? 0.27 : 1)
-  const anchor = e.flying ? e.y + 22 : e.y
-  const a = clamp(1 - (floor - anchor) / 211, 0.32, 1)
-  ripple(c, x, floor + 1, (e.boss ? 119 : 58) * a, '#071126', 0.47 * a)
-  if (e.boss) ripple(c, x - 6 * e.face, floor + 1, 54 * a, '#050e21', 0.48 * a)
+  drawGroundShadow(c, e, x)
   if (e.phase === 'roar') halo(c, x, y - 110, 246, '#ff6942bd')
   c.save()
   c.translate(x, y)

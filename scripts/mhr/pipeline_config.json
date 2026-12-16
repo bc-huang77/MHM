@@ -1,0 +1,210 @@
+{
+  "jagras": {
+    "rot_z_deg": 90.0,
+    "px_per_m": 54.0,
+    "pitch_deg": 3.0,
+    "yaw_deg": 4.0,
+    "offset_x_log": 6.0,
+    "mouth_forward_m": 0.28,
+    "mouth_offset_log": [0.0, -2.0],
+    "style": {
+      "albedo_gain": 1.18,
+      "albedo_gamma": 0.90,
+      "saturation": 1.22,
+      "albedo_lift": 8.0,
+      "depth_fade_range": 24.0,
+      "depth_edge_thresh": 8.0
+    },
+    "clips": {
+      "run": {
+        "start_frame": 1.0,
+        "end_frame": 12.875
+      },
+      "crouch": {
+        "fbx": "artifacts/mhr_extract/fbx/ems049/bite_low_l_b02_id003.fbx",
+        "start_frame": 1.0,
+        "end_frame": 24.0,
+        "root_x_mode": "lock_pelvis"
+      },
+      "pounce": {
+        "fbx": "artifacts/mhr_extract/fbx/ems049/bite_low_l_b02_id003.fbx",
+        "start_frame": 24.0,
+        "end_frame": 44.0,
+        "root_x_mode": "lock_pelvis",
+        "max_lift_px": 6.0
+      },
+      "settle": {
+        "fbx": "artifacts/mhr_extract/fbx/ems049/bite_low_l_b02_id003.fbx",
+        "start_frame": 44.0,
+        "end_frame": 62.7,
+        "root_x_mode": "lock_pelvis"
+      },
+      "stagger": {
+        "root_x_mode": "lock_pelvis"
+      },
+      "down": {
+        "fbx": "artifacts/mhr_extract/fbx/ems049/die_b_b03_id032.fbx",
+        "start_frame": 1.0,
+        "end_frame": 64.0,
+        "root_x_mode": "lock_pelvis"
+      }
+    }
+  },
+  "remobra": {
+    "sheet": {
+      "w": 416,
+      "h": 448,
+      "x": 204,
+      "y": 248,
+      "ratio": 1.0,
+      "columns": 8
+    },
+    "rot_z_deg": 90.0,
+    "px_per_m": 36.0,
+    "pitch_deg": 2.0,
+    "yaw_deg": 4.0,
+    "offset_x_log": -20.0,
+    "offset_y_log": -10.0,
+    "bones": {
+      "tail": "Tail_02"
+    },
+    "mouth_forward_m": 0.25,
+    "mouth_offset_log": [4.0, -4.0],
+    "style": {
+      "albedo_gain": 1.65,
+      "albedo_gamma": 0.80,
+      "saturation": 1.28,
+      "albedo_lift": 14.0,
+      "depth_fade_range": 40.0,
+      "depth_edge_thresh": 11.0,
+      "auto_snap_ground": false
+    },
+    "clips": {
+      "idle": {
+        "start_frame": 1.0,
+        "end_frame": 22.9,
+        "root_x_mode": "lock_pelvis"
+      },
+      "crouch": {
+        "start_frame": 1.0,
+        "end_frame": 23.9,
+        "root_x_mode": "lock_pelvis"
+      },
+      "spit": {
+        "start_frame": 6.0,
+        "end_frame": 18.0,
+        "root_x_mode": "lock_pelvis"
+      },
+      "settle": {
+        "start_frame": 18.0,
+        "end_frame": 31.4,
+        "root_x_mode": "lock_pelvis"
+      },
+      "stagger": {
+        "root_x_mode": "lock_pelvis"
+      },
+      "down": {
+        "start_frame": 3.0,
+        "end_frame": 27.0,
+        "root_x_mode": "lock_pelvis"
+      }
+    }
+  },
+  "wroggi": {
+    "rot_z_deg": 90.0,
+    "px_per_m": 46.5,
+    "pitch_deg": 3.0,
+    "yaw_deg": 3.0,
+    "offset_x_log": 30.0,
+    "bones": {
+      "mouth": "Tongue_01"
+    },
+    "mouth_forward_m": 0.12,
+    "mouth_offset_log": [0.0, -11.0],
+    "inflate_sac": true,
+    "sac_scale": [1.14, 1.32, 1.24],
+    "style": {
+      "albedo_gain": 1.22,
+      "albedo_gamma": 0.90,
+      "saturation": 1.18,
+      "albedo_lift": 6.0,
+      "depth_fade_range": 32.0,
+      "depth_edge_thresh": 10.0
+    },
+    "clips": {
+      "idle": {
+        "fbx": "artifacts/mhr_extract/fbx/em059/idle_a_b00_id001.fbx",
+        "start_frame": 1.0,
+        "end_frame": 113.0,
+        "root_x_mode": "lock_pelvis"
+      },
+      "run": {
+        "start_frame": 1.0,
+        "end_frame": 17.45
+      },
+      "crouch": {
+        "fbx": "artifacts/mhr_extract/fbx/em059/jump_attack_94_b02_id094.fbx",
+        "start_frame": 1.0,
+        "end_frame": 34.0,
+        "root_x_mode": "lock_pelvis"
+      },
+      "pounce": {
+        "fbx": "artifacts/mhr_extract/fbx/em059/jump_attack_97_b02_id097.fbx",
+        "start_frame": 1.0,
+        "end_frame": 38.0,
+        "root_x_mode": "lock_pelvis",
+        "max_lift_px": 10.0
+      },
+      "settle": {
+        "fbx": "artifacts/mhr_extract/fbx/em059/jump_attack_97_b02_id097.fbx",
+        "start_frame": 38.0,
+        "end_frame": 69.3,
+        "root_x_mode": "lock_pelvis"
+      },
+      "inhale": {
+        "root_x_mode": "lock_pelvis"
+      },
+      "spit": {
+        "fbx": "artifacts/mhr_extract/fbx/em059/poison_breath_near_b09_id069.fbx",
+        "start_frame": 2.3,
+        "end_frame": 32.0,
+        "root_x_mode": "lock_pelvis"
+      },
+      "coil": {
+        "root_x_mode": "lock_pelvis"
+      },
+      "spin": {
+        "start_frame": 1.0,
+        "end_frame": 39.3,
+        "yaw_ramp_deg": [0.32, 0.96, 180.0],
+        "root_x_mode": "lock_pelvis"
+      },
+      "roar": {
+        "root_x_mode": "lock_pelvis"
+      },
+      "stagger": {
+        "root_x_mode": "lock_pelvis"
+      },
+      "down": {
+        "root_x_mode": "lock_pelvis"
+      },
+      "brace": {
+        "fbx": "artifacts/mhr_extract/fbx/em059/tackle_windup_58_b02_id058.fbx",
+        "start_frame": 1.0,
+        "end_frame": 23.9,
+        "root_x_mode": "lock_pelvis"
+      },
+      "tackle": {
+        "fbx": "artifacts/mhr_extract/fbx/em059/shoulder_tackle_b02_id069.fbx",
+        "start_frame": 1.0,
+        "end_frame": 68.0,
+        "root_x_mode": "lock_pelvis",
+        "max_lift_px": 5.0
+      },
+      "pivot": {
+        "root_x_mode": "lock_pelvis",
+        "offset_x_log": -26.0
+      }
+    }
+  }
+}

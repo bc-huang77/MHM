@@ -9,9 +9,9 @@ import { remobraPoints } from './remobra-points.ts'
 import { jagrasPoints } from './jagras-points.ts'
 
 export const species = {
-  jagras: { name: '贼龙', hp: 49, speed: 147, range: 295, stride: 76 },
+  jagras: { name: '贼龙', hp: 49, speed: 147, range: 295, stride: 186 },
   remobra: { name: '翼蛇龙', hp: 37, speed: 151, range: 564, stride: 0 },
-  wroggi: { name: '毒狗龙王', hp: 660, speed: 183, range: 517, stride: 156 },
+  wroggi: { name: '毒狗龙王', hp: 660, speed: 183, range: 517, stride: 305 },
 }
 const markers = { wroggi: wroggiPoints, remobra: remobraPoints, jagras: jagrasPoints }
 
