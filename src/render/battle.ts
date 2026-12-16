@@ -10,6 +10,7 @@ import { exhaleTick } from '../combat/enemies.ts'
 import { hunter } from './actor.ts'
 import { halo, path, type Context, type Art } from './assets.ts'
 import type { Effects } from './effects.ts'
+import { CombatVfx } from './combat-vfx.ts'
 import { ArenaCamera, ripple, shelf, splashes } from './arena.ts'
 
 const { cos, sin, PI } = Math
@@ -106,20 +107,42 @@ function venom(c: Context, art: Art, f: Fight, t: number) {
   }
   for (const s of f.darts) {
     const color = s.returned ? '#89fff0' : '#ffc1fb'
-    for (let i = 6; i >= 0; i--) {
-      const x = s.x - i * s.vx * 0.014,
-        y = s.y - i * s.vy * 0.014
-      if (!i) halo(c, x, y, 36, s.returned ? '#5affd9b5' : '#da51ffcf')
-      c.fillStyle = i ? (s.returned ? '#67ffda80' : '#e585f680') : '#321440'
-      c.beginPath()
-      c.arc(x, y, 11 - i * 1.52, 0, TAU)
-      c.fill()
+    const core = s.returned ? '#e6ffff' : '#fff0ff'
+    const glow = s.returned ? '#5affd9b5' : '#da51ffcf'
+    const angle = Math.atan2(s.vy, s.vx)
+    // Crisp segmented velocity trail
+    for (let i = 6; i >= 1; i--) {
+      const tx = s.x - i * s.vx * 0.014
+      const ty = s.y - i * s.vy * 0.014
+      const sz = Math.max(2, Math.round(9 - i * 1.2))
+      c.fillStyle = s.returned ? (i % 2 ? '#89fff0cc' : '#ffe680aa') : i % 2 ? '#e585f6b0' : '#8d2bc799'
+      c.fillRect(Math.round(tx - sz / 2), Math.round(ty - sz / 2), sz, sz)
     }
+    halo(c, s.x, s.y, s.returned ? 42 : 34, glow)
+    c.save()
+    c.translate(Math.round(s.x), Math.round(s.y))
+    c.rotate(angle)
+    // Faceted pixel-art spearhead dart
+    c.fillStyle = s.returned ? '#0e3c45' : '#321440'
+    c.beginPath()
+    c.moveTo(14, 0)
+    c.lineTo(-4, -9)
+    c.lineTo(-12, 0)
+    c.lineTo(-4, 9)
+    c.closePath()
+    c.fill()
     c.strokeStyle = color
     c.lineWidth = 2.5
     c.stroke()
-    c.fillStyle = color
-    c.fillRect(s.x - 5, s.y - 5, 6, 5)
+    c.fillStyle = core
+    c.fillRect(-3, -3, 10, 6)
+    if (s.returned) {
+      // Gold deflect wing-streaks on parried dart
+      c.fillStyle = '#ffe680'
+      c.fillRect(-14, -7, 10, 2)
+      c.fillRect(-14, 5, 10, 2)
+    }
+    c.restore()
   }
 }
 
@@ -171,17 +194,6 @@ function telegraph(c: Context, e: Beast, t: number) {
       c.fillStyle = missile ? '#ffd0ff' : '#ffe8ae'
       c.fillRect(Math.round(p.x + r * cos(a)), Math.round(p.y + r * sin(a)), 3, 3)
     }
-  }
-  if (e.attack === 'spin' && e.phase === 'strike' && u > 0.25 && u < 0.79) {
-    c.save()
-    c.translate(e.x, e.y - 64)
-    c.scale(e.face, 0.2)
-    c.lineWidth = 11
-    c.strokeStyle = '#ffe391bf'
-    c.beginPath()
-    c.arc(0, 0, 275, PI * (2 * u - 1.5), PI * (2 * u - 0.84))
-    c.stroke()
-    c.restore()
   }
 }
 
@@ -245,7 +257,7 @@ function drawBeast(c: Context, art: Art, e: Beast, t: number) {
   c.save()
   if (!e.hp) c.globalAlpha = 1 - e.fraction * (e.boss ? 0.27 : 1)
   drawGroundShadow(c, e, x)
-  if (e.phase === 'roar') halo(c, x, y - 110, 246, '#ff6942bd')
+  if (e.phase === 'roar') halo(c, e.head.x, e.head.y, 130, '#ff7d4d66')
   c.save()
   c.translate(x, y)
   c.scale(e.face, 1)
@@ -365,6 +377,7 @@ type Label = Point & { age: number; value: string; color: string; size: number }
 
 export class BattleScene {
   private camera = new ArenaCamera()
+  private vfx = new CombatVfx()
   private ground: HTMLCanvasElement
   private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   private shake = 0
@@ -376,6 +389,7 @@ export class BattleScene {
   }
 
   signal(e: Signal) {
+    this.vfx.signal(e)
     const { type, x, y } = e
     const player = type === 'venom' || type === 'wound' || type === 'guard'
     if (type === 'wound') this.hit = 0.24
@@ -433,10 +447,13 @@ export class BattleScene {
     c.save()
     this.shake *= Math.exp(-dt * 18)
     cam.enter(c, { x: sin(t * 133) * this.shake, y: cos(t * 84) * this.shake * 0.76 })
+    this.vfx.update(f, dt)
     c.drawImage(this.ground, -260, floor - 80)
     splashes(c, t, f.isBoss)
+    this.vfx.drawBack(c, f)
     for (const e of f.enemies) telegraph(c, e, t)
     for (const e of f.enemies) drawBeast(c, art, e, t)
+    this.vfx.drawFront(c, f, t)
     venom(c, art, f, t)
     fighter(c, art, p, f, t, frame)
     effects.draw(c, dt)
