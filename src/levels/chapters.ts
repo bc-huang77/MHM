@@ -31,8 +31,8 @@ export const chapters = [
     ability: '空中悬停',
     art: 'falls',
     terrain: 'moss',
-    blurb: '疾翔中或结束后点按一次虫丝，就能悬停。',
-    controls: ['[silk] 点按悬停', '[jump] 翻身跃出', '[down] + [jump] 立即下落'],
+    blurb: '疾翔中或结束后点按一次翻滚键，就能悬停。',
+    controls: ['[roll] 点按悬停', '[jump] 翻身跃出', '[down] + [jump] 立即下落'],
     rule: '松手后仍能悬停，最长两秒。可转向、观察障碍再起跳，或按下方向加跳跃快速落地。悬停不额外消耗翔虫。',
   },
   {
@@ -40,9 +40,9 @@ export const chapters = [
     ability: '虫丝摆荡',
     art: 'ravine',
     terrain: 'moss',
-    blurb: '空中点按一次虫丝挂上金色藤环，松开按键也能继续摆荡。',
+    blurb: '空中点按一次钩锁挂上金色藤环，松开按键也能继续摆荡。',
     controls: ['[silk] 挂环 / 离环', '[move] 顺势加速', '[jump] 借力跃出'],
-    rule: '再按虫丝会顺势飞出，按跳跃可以抛得更高。摆荡暂借一只翔虫，离环即归还。下个藤环亮起时再点按挂环。',
+    rule: '再按钩锁会顺势飞出，按跳跃可以抛得更高。摆荡暂借一只翔虫，离环即归还。下个藤环亮起时再点按挂环。',
   },
   {
     zone: '地下大空洞',

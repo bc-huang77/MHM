@@ -25,6 +25,7 @@ const bindings: Record<string, Action> = {
   KeyJ: 'slash',
   KeyK: 'bash',
   KeyL: 'guard',
+  KeyI: 'special',
 }
 const commands: Record<string, Command> = {
   Escape: 'back',
@@ -126,7 +127,7 @@ export class Controls {
     document.querySelector('#stick i')?.removeAttribute('style')
   }
 
-  pollPad(live: boolean, unlock: () => void, fighting = false) {
+  pollPad(live: boolean, unlock: () => void, _fighting = false) {
     const pad = navigator.getGamepads?.().find((p) => p?.connected)
     if (!pad) {
       this.pad = this.priorPad = 0
@@ -141,16 +142,17 @@ export class Controls {
       (b(12) || ay < -0.42 ? Key.up : 0) |
       (b(13) || ay > 0.42 ? Key.down : 0) |
       (b(0) ? Key.jump : 0) |
-      (b(5) || (!fighting && b(1)) ? Key.dash : 0) |
-      (b(7) || (!fighting && b(3)) ? Key.silk : 0) |
-      (b(fighting ? 1 : 2) ? Key.roll : 0) |
-      (fighting && b(2) ? Key.slash : 0) |
-      (fighting && b(3) ? Key.bash : 0) |
-      (fighting && b(6) ? Key.guard : 0)
+      (b(1) ? Key.roll : 0) |
+      (b(2) ? Key.slash : 0) |
+      (b(3) ? Key.bash : 0) |
+      (b(4) ? Key.silk : 0) |
+      (b(5) ? Key.dash : 0) |
+      (b(6) ? Key.guard : 0) |
+      (b(7) ? Key.special : 0)
     this.pad = mask
-    if (b(9)) mask |= 2048
-    if (b(8)) mask |= 4096
-    if (b(4)) mask |= 8192
+    if (b(9)) mask |= 4096
+    if (b(8)) mask |= 8192
+    if (b(11)) mask |= 16384
     const fresh = mask & ~this.priorPad
     this.priorPad = mask
     this.blocked &= this.bits()
@@ -158,16 +160,16 @@ export class Controls {
     this.taps |= fresh & this.pad
     unlock()
     this.choose('pad')
-    if (fresh & 2048) this.send('pause')
-    else if (fresh & 4096) this.send('retry')
-    else if (fresh & 8192) this.send('demo')
+    if (fresh & 4096) this.send('pause')
+    else if (fresh & 8192) this.send('retry')
+    else if (fresh & 16384) this.send('demo')
     else if (!live) {
       if (fresh & Key.up) this.send('prev')
       if (fresh & Key.down) this.send('next')
       if (fresh & Key.left) this.send('left')
       if (fresh & Key.right) this.send('right')
       if (fresh & Key.jump) this.send('confirm')
-      if (fresh & Key.dash) this.send('back')
+      if (b(1) && fresh & Key.roll) this.send('back')
     }
   }
 

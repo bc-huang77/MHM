@@ -83,7 +83,7 @@ export class Soundtrack {
     }
     this.next += fight ? 0.198 : rank === 6 ? 0.245 : 0.318
   }
-  cue(name: Sound) {
+  cue(name: Sound, amount?: number) {
     if (!this.audio || this.mute) return
     switch (name) {
       case 'swingBlade':
@@ -102,6 +102,29 @@ export class Soundtrack {
         this.tone(621, 0.18, 0.16, 'triangle', 0, 149)
         this.tone(1397, 0.51, 0.092, 'sine', 0.012)
         if (name === 'parry') this.tone(2093, 0.74, 0.1, 'sine', 0.035)
+        break
+      case 'spiritGlint':
+        this.tone(2480, 0.14, 0.092, 'sine', 0, 2960, 0.004)
+        this.tone(3720, 0.11, 0.05, 'triangle', 0.008, 3420, 0.004)
+        break
+      case 'spiritParry':
+        this.tone(740, 0.16, 0.17, 'triangle', 0, 185, 0.004)
+        this.tone(1760, 0.54, 0.125, 'sine', 0.006, 1740, 0.004)
+        this.tone(2637, 0.72, 0.108, 'sine', 0.018, 2610, 0.005)
+        this.tone(3951, 0.36, 0.056, 'triangle', 0.01, 3520, 0.004)
+        break
+      case 'auraUp': {
+        const tier = Math.max(1, Math.min(3, amount ?? 1))
+        const base = [587, 698, 880][tier - 1]
+        this.tone(base, 0.34, 0.11, 'triangle', 0, base * 1.25, 0.008)
+        this.tone(base * 1.5, 0.46, 0.1, 'sine', 0.045, undefined, 0.008)
+        this.tone(base * 2, 0.62, 0.095 + tier * 0.012, 'sine', 0.092, undefined, 0.01)
+        if (tier === 3) this.tone(base * 0.5, 0.52, 0.088, 'sawtooth', 0.02, base * 0.75, 0.02)
+        break
+      }
+      case 'auraDown':
+        this.tone(620, 0.34, 0.072, 'sine', 0, 310, 0.02)
+        this.tone(465, 0.38, 0.048, 'triangle', 0.045, 220, 0.025)
         break
       case 'snap':
       case 'roar':

@@ -98,6 +98,7 @@ export function pose(
   y: number,
   facing: number,
   angle = 0,
+  sheet: HTMLImageElement = art.poses,
 ) {
   const slide = (frame >= 32 && frame < 36) || (frame >= 80 && frame < 88),
     rolling = frame >= 36 && frame < 40
@@ -110,7 +111,7 @@ export function pose(
   c.scale(scale, scale)
   c.imageSmoothingEnabled = false
   c.drawImage(
-    art.poses,
+    sheet,
     (frame % SHEET.columns) * SHEET.width,
     Math.floor(frame / SHEET.columns) * SHEET.height,
     SHEET.width,
@@ -157,7 +158,15 @@ export function silk(c: Context, a: Point, b: Point, t: number) {
   c.restore()
 }
 
-export function hunter(c: Context, art: Art, p: Hunter, t: number, frame: number, anchor?: Point) {
+export function hunter(
+  c: Context,
+  art: Art,
+  p: Hunter,
+  t: number,
+  frame: number,
+  anchor?: Point,
+  sheet: HTMLImageElement = art.poses,
+) {
   const { x, y, face } = p
   const angle = poseAngle(p)
   if (p.slideGrade) {
@@ -187,7 +196,7 @@ export function hunter(c: Context, art: Art, p: Hunter, t: number, frame: number
       c.fill()
     }
     c.globalAlpha = 1
-    pose(c, art, frame, 0, 0, 1)
+    pose(c, art, frame, 0, 0, 1, 0, sheet)
     c.restore()
     return
   }
@@ -247,6 +256,6 @@ export function hunter(c: Context, art: Art, p: Hunter, t: number, frame: number
   c.shadowColor = '#061322b8'
   c.shadowBlur = 5
   c.shadowOffsetY = 2
-  pose(c, art, frame, x, y, face, angle)
+  pose(c, art, frame, x, y, face, angle, sheet)
   c.restore()
 }

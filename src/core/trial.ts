@@ -1,5 +1,6 @@
 import { axis, combatKeys, held, Key } from './input.ts'
 import { Fight } from '../combat/fight.ts'
+import type { Weapon } from '../combat/actions.ts'
 import type { BattleCue } from '../combat/events.ts'
 import { approach, clamp, dist, length } from './math.ts'
 import type { Point } from './math.ts'
@@ -58,7 +59,7 @@ export class Trial {
   outcome: Outcome = 'live'
   previous = 0
 
-  constructor(room: Stage) {
+  constructor(room: Stage, weapon: Weapon = 'sns') {
     this.room = room
     this.p = new Hunter(room.spawn, room.rank)
     this.cooldown = (room.monsters ?? []).map(() => 0)
@@ -72,7 +73,7 @@ export class Trial {
     )
     if (this.p.airborne) throw new Error('Unsupported start: ' + room.id)
     this.p.coyote = T.coyote
-    if (room.arena) this.fight = new Fight(room, this.p, this.events)
+    if (room.arena) this.fight = new Fight(room, this.p, this.events, weapon)
   }
 
   get time() {
@@ -92,7 +93,9 @@ export class Trial {
   step(mask: number) {
     this.events.length = 0
     if (!this.fight) mask &= ~combatKeys
-    if (this.outcome !== 'live' || (!this.ticks && !mask)) return
+    const trainingActive =
+      this.fight?.isTraining && this.fight.trainingMode !== 'idle' && this.fight.trainingMode !== 'bow'
+    if (this.outcome !== 'live' || (!this.ticks && !mask && !trainingActive)) return
     this.ticks++
     const pressed = mask & ~this.previous
     this.previous = mask
@@ -112,6 +115,7 @@ export class Trial {
     const steer = axis(mask, 'left', 'right')
     const vertical = axis(mask, 'up', 'down')
     const silkPressed = !!(pressed & Key.silk)
+    const rollPressed = !!(pressed & Key.roll)
     const wasSwinging = p.swing !== null
     const jump = held(mask, 'jump')
     const down = vertical === 1
@@ -153,11 +157,13 @@ export class Trial {
       startDash(p, p.dashAim.x, p.dashAim.y)
       this.emit('dash', p.center)
     }
-    // Consume a tap exactly once. A release must not reattach or request a
-    // hover on the same tick, even when a second ring is within reach.
-    if (silkPressed && !wasSwinging && !p.hang) {
-      if (room.rank >= 3 && (p.dash || p.hangWindow > 0)) p.pendingHang = true
-      else if (room.rank >= 4 && room.rings && p.bugs > 0) p.queuedSwing = T.buffer
+    // Consume a tap exactly once. A release must not reattach on the same tick,
+    // even when a second ring is within reach.
+    if (rollPressed && !wasSwinging && !p.hang && room.rank >= 3 && (p.dash || p.hangWindow > 0)) {
+      p.pendingHang = true
+    }
+    if (silkPressed && !wasSwinging && !p.hang && room.rank >= 4 && room.rings && p.bugs > 0) {
+      p.queuedSwing = T.buffer
     }
     if (p.pendingHang && !p.dash) this.suspend()
     // Allow tapping slightly before the ring lights up, including on takeoff.

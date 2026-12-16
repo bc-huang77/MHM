@@ -7,13 +7,22 @@ import { frameOf, type Species, type Clip } from './atlas.ts'
 import { wroggiPoints } from './wroggi-points.ts'
 import { remobraPoints } from './remobra-points.ts'
 import { jagrasPoints } from './jagras-points.ts'
+import { toadversaryPoints } from './toadversary-points.ts'
+
+export type TrainingMode = 'idle' | 'bow' | 'stomp' | 'spout'
 
 export const species = {
   jagras: { name: '贼龙', hp: 49, speed: 147, range: 295, stride: 186 },
   remobra: { name: '翼蛇龙', hp: 37, speed: 151, range: 564, stride: 0 },
   wroggi: { name: '毒狗龙王', hp: 660, speed: 183, range: 517, stride: 305 },
+  toadversary: { name: '机关河童蛙', hp: 9999, speed: 0, range: 999, stride: 0 },
 }
-const markers = { wroggi: wroggiPoints, remobra: remobraPoints, jagras: jagrasPoints }
+const markers = {
+  wroggi: wroggiPoints,
+  remobra: remobraPoints,
+  jagras: jagrasPoints,
+  toadversary: toadversaryPoints,
+}
 
 // Ticks at 120 Hz. The attack locks the aim at the beginning of anticipation.
 export const attacks = {
@@ -23,12 +32,15 @@ export const attacks = {
   tackle: { name: '侧撞', wind: 62, strike: 65, rest: 102, power: 23 },
   spin: { name: '甩尾', wind: 75, strike: 72, rest: 104, power: 19 },
   spit: { name: '喷毒', wind: 153, strike: 88, rest: 60, power: 13 },
+  stomp: { name: '机关重踏', wind: 76, strike: 64, rest: 150, power: 18 },
+  spout: { name: '水弹喷射', wind: 78, strike: 54, rest: 156, power: 12 },
 }
 export const exhaleTick = 22
 export const dartTick = 17
+export const spoutTick = 18
 export const breakPoint = 152
 type Attack = keyof typeof attacks
-type Phase = 'chase' | 'wind' | 'strike' | 'rest' | 'break' | 'roar' | 'down' | 'pivot'
+type Phase = 'chase' | 'wind' | 'strike' | 'rest' | 'break' | 'refresh' | 'roar' | 'down' | 'pivot'
 const ease = (u: number) => u * u * (3 - 2 * u)
 const box = (x: number, y: number, w: number, h: number): Box => ({ x: x - w / 2, y: y - h / 2, w, h })
 const bridge = (a: Point, b: Point, pad: number) =>
@@ -54,6 +66,7 @@ export class Beast {
   target = 0
   aimY = floor - 36
   origin: Point
+  mode: TrainingMode = 'idle'
   private distance = 0
   private cycle = 0
   private moving = false
@@ -69,13 +82,24 @@ export class Beast {
     this.duration = delay
     this.y = this.flying ? floor - 181 : floor
     this.origin = { x, y: this.y }
-    this.attack = this.boss ? 'spit' : this.flying ? 'dart' : 'bite'
+    this.attack = this.boss ? 'spit' : this.flying ? 'dart' : this.dummy ? 'stomp' : 'bite'
   }
   get boss() {
     return this.kind === 'wroggi'
   }
   get flying() {
     return this.kind === 'remobra'
+  }
+  get dummy() {
+    return this.kind === 'toadversary'
+  }
+  setTrainingMode(mode: TrainingMode) {
+    this.mode = mode
+    this.connected = false
+    this.stagger = 0
+    this.poise = 0
+    if (mode === 'stomp' || mode === 'spout') this.attack = mode
+    this.begin('chase', 20)
   }
   get weakened() {
     return this.headDamage >= breakPoint
@@ -84,7 +108,31 @@ export class Beast {
     return clamp(this.age / this.duration, 0, 1)
   }
   get frame() {
-    let clip: Clip,
+    if (this.dummy) {
+      let clip: Clip = this.mode === 'bow' ? 'bowIdle' : 'idle'
+      let u = this.fraction
+      switch (this.phase) {
+        case 'chase':
+        case 'rest':
+          clip = this.mode === 'bow' ? 'bowIdle' : 'idle'
+          u = (this.clock / 140) % 1
+          break
+        case 'wind':
+          clip = this.attack === 'spout' ? 'spoutWind' : 'stompWind'
+          break
+        case 'strike':
+          clip = this.attack === 'spout' ? 'spoutShot' : 'stompStrike'
+          break
+        case 'break':
+          clip = 'stagger'
+          break
+        case 'refresh':
+          clip = 'refresh'
+          break
+      }
+      return frameOf(this.kind, clip, u)
+    }
+    let clip: Clip = 'idle',
       u = this.fraction
     switch (this.phase) {
       case 'chase':
@@ -152,6 +200,9 @@ export class Beast {
   get tail() {
     return this.point(4)
   }
+  get torso() {
+    return this.point(4)
+  }
   get shoulder() {
     return this.point(6)
   }
@@ -161,6 +212,10 @@ export class Beast {
 
   get volumes(): Box[] {
     const { x, y, head, mouth } = this
+    if (this.dummy) {
+      const torso = this.torso
+      return [box(head.x, head.y, 82, 72), box(torso.x, torso.y, 136, 130)]
+    }
     if (this.flying) return [box(x, y + 2, 83, 47), bridge(head, mouth, 29), bridge(this, this.tail, 15)]
     if (!this.boss)
       return [
@@ -185,7 +240,20 @@ export class Beast {
     switch (this.attack) {
       case 'spit':
       case 'dart':
+      case 'spout':
         return
+      case 'stomp':
+        if (u > 0.16 && u < 0.56) {
+          const reach = 260
+          const back = 65
+          return {
+            x: this.face > 0 ? x - back : x - reach,
+            y: y - 108,
+            w: reach + back,
+            h: 112,
+          }
+        }
+        break
       case 'bite':
         if (u > 0.13 && u < 0.92) return bridge(this.head, this.mouth, 37)
         break
@@ -221,6 +289,21 @@ export class Beast {
   }
 
   private stalk(p: Hunter, events: Signal[]) {
+    if (this.dummy) {
+      this.moving = false
+      this.y = floor
+      const dx = p.x - this.x
+      if (Math.abs(dx) > 12) this.face = Math.sign(dx)
+      if (this.mode === 'idle' || this.mode === 'bow') return
+      if (this.age < this.duration) return
+      this.attack = this.mode
+      this.cycle++
+      this.target = p.x
+      this.aimY = clamp(p.y - 42, floor - 160, floor - 38)
+      this.begin('wind', attacks[this.attack].wind)
+      events.push({ type: this.attack === 'spout' ? 'screech' : 'snap', ...this.head })
+      return
+    }
     const { speed, range } = species[this.kind]
     const dx = p.x - this.x,
       gap = Math.abs(dx)
@@ -307,7 +390,8 @@ export class Beast {
       }
       case 'rest':
         if (this.flying) this.y = o.y + 21 * Math.sin(Math.PI * u) - (o.y - floor + 181) * ease(u)
-        if (this.age >= this.duration) this.begin('chase', this.flying ? 107 : this.enraged ? 23 : 47)
+        if (this.age >= this.duration)
+          this.begin('chase', this.dummy ? 20 : this.flying ? 107 : this.enraged ? 23 : 47)
         break
       case 'break':
       case 'down': {
@@ -315,9 +399,15 @@ export class Beast {
           this.y = approach(this.y, floor - 22, 7)
           if (this.phase === 'break' && u > 0.61) this.y = floor - 22 - 159 * ease((u - 0.61) / 0.39)
         } else this.y = approach(this.y, floor, 5)
-        if (this.age >= this.duration && this.phase !== 'down') this.begin('chase', 46)
+        if (this.age >= this.duration && this.phase !== 'down') {
+          if (this.dummy) this.begin('refresh', 72)
+          else this.begin('chase', 46)
+        }
         break
       }
+      case 'refresh':
+        if (this.age >= this.duration) this.begin('chase', 24)
+        break
       case 'roar':
         if (this.age >= this.duration) this.begin('chase', 24)
         break
@@ -339,22 +429,25 @@ export class Beast {
   }
 
   hurt(power: number, stagger: number, events: Signal[], weak = false) {
-    this.hp = Math.max(0, this.hp - power)
+    if (!this.dummy) this.hp = Math.max(0, this.hp - power)
     this.flash = 10
     this.cooldown = 134
-    if (weak && !this.weakened) {
+    if (weak && !this.weakened && !this.dummy) {
       this.headDamage += power
       if (this.weakened && this.hp) events.push({ type: 'rupture', ...this.head })
     }
-    if (!this.poise && this.phase !== 'roar' && this.phase !== 'break') this.stagger += stagger
+    if (!this.poise && this.phase !== 'roar' && this.phase !== 'break' && this.phase !== 'refresh') {
+      this.stagger += stagger
+    }
+    const threshold = this.dummy ? 120 : this.boss ? 105 : this.flying ? 12 : 18
     if (!this.hp) {
       this.begin('down', this.boss ? 88 : 55)
       events.push({ type: 'slain', x: this.x, y: this.y - (this.boss ? 80 : 30) })
-    } else if (this.stagger >= (this.boss ? 105 : this.flying ? 12 : 18)) {
+    } else if (this.stagger >= threshold) {
       this.stagger = 0
-      this.begin('break', this.boss ? 178 : this.flying ? 158 : 74)
-      this.poise = this.duration + (this.boss ? 175 : 35)
-      events.push({ type: 'break', x: this.x, y: this.y - (this.boss ? 146 : 69) })
+      this.begin('break', this.dummy ? 160 : this.boss ? 178 : this.flying ? 158 : 74)
+      this.poise = this.duration + (this.dummy ? 100 : this.boss ? 175 : 35)
+      events.push({ type: 'break', x: this.x, y: this.y - (this.dummy ? 120 : this.boss ? 146 : 69) })
     }
   }
 }

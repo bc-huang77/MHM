@@ -1,5 +1,6 @@
 import { DT } from './character/tuning.ts'
 import { Trial } from './core/trial.ts'
+import type { Weapon } from './combat/actions.ts'
 import { inputs } from './core/route.ts'
 import { seeded } from './core/math.ts'
 import { chapters, rooms } from './levels/index.ts'
@@ -31,6 +32,7 @@ class Game {
   private origin: Page = 'title'
   private sim = new Trial(rooms[0])
   private practice = false
+  private weapon: Weapon = 'sns'
   private chapter = 0
   private best = false
   private selection = 0
@@ -55,7 +57,24 @@ class Game {
     )
     root.addEventListener('click', (e) => {
       const btn = (e.target as Element).closest<HTMLElement>('[data-act]')
-      if (btn) this.action(btn.dataset.act!)
+      if (!btn) return
+      this.action(btn.dataset.act!)
+      if (btn.dataset.act?.startsWith('train-')) btn.blur()
+    })
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+      if (this.page !== 'play' || !this.sim.fight?.isTraining) return
+      const map: Record<string, string> = {
+        Digit1: 'train-idle',
+        Digit2: 'train-bow',
+        Digit3: 'train-stomp',
+        Digit4: 'train-spout',
+        Digit0: 'train-reset',
+      }
+      const act = map[e.code]
+      if (!act) return
+      e.preventDefault()
+      this.action(act)
     })
     // A new overlay appearing under a stationary pointer must not override
     // its keyboard/gamepad default (e.g. "Next" after a win).
@@ -112,14 +131,17 @@ class Game {
         ? tool('full', full ? 'shrink' : 'expand', full ? '退出全屏 F' : '全屏 F')
         : '')
     if (this.page === 'play') {
+      const training = !!this.sim.fight?.isTraining
       tools.innerHTML =
-        tool(
-          'demo',
-          'demo',
-          this.sim.fight ? '战斗演示 H' : '路线演示 H',
-          '<span>演示</span>' + (device === 'touch' ? '' : prompt('[demo]', device)),
-        ) +
-        tool('retry', 'retry', '重新挑战 R') +
+        (training
+          ? ''
+          : tool(
+              'demo',
+              'demo',
+              this.sim.fight ? '战斗演示 H' : '路线演示 H',
+              '<span>演示</span>' + (device === 'touch' ? '' : prompt('[demo]', device)),
+            )) +
+        tool('retry', 'retry', training ? '重置场地 R' : '重新挑战 R') +
         tool('pause', 'pause', '暂停 Esc')
     } else if (this.page === 'demo') {
       tools.innerHTML = tool('demo', 'close', '结束演示', '<span>结束演示</span>')
@@ -144,7 +166,13 @@ class Game {
     root.dataset.page = page
     root.dataset.rank = String(sim.room.rank)
     root.dataset.battle = sim.room.arena ?? ''
+    root.dataset.weapon = sim.fight ? sim.fight.weapon : ''
     root.dataset.device = device
+    const isLs = sim.fight?.weapon === 'longsword'
+    const touchSlash = root.querySelector<HTMLElement>('#touch [data-hold="slash"]')
+    const touchBash = root.querySelector<HTMLElement>('#touch [data-hold="bash"]')
+    if (touchSlash) touchSlash.textContent = isLs ? '纵斩' : '连斩'
+    if (touchBash) touchBash.textContent = isLs ? '袈裟' : '盾击'
     element('notice').classList.remove('show')
     const titleBackdrop =
       page === 'title' ||
@@ -160,7 +188,7 @@ class Game {
         html = menus.title(progress, device)
         break
       case 'battles':
-        html = battles.select(device)
+        html = battles.select(device, this.weapon)
         break
       case 'levels':
         html = menus.levels(progress, this.chapter, device)
@@ -209,13 +237,21 @@ class Game {
   }
   private load(index: number, intro = false, battle = false) {
     this.demo = undefined
-    this.sim = new Trial(battle ? arenas[index] : rooms[index])
+    this.sim = new Trial(battle ? arenas[index] : rooms[index], battle ? this.weapon : 'sns')
     this.practice = !battle && index > this.progress.current
     this.world.reset()
     this.cooldown = 0
     if (intro) this.world.draw(this.sim, 0)
     this.show(intro ? 'intro' : 'play')
     if (intro) this.audio.cue('unlock')
+  }
+  private setWeapon(next: Weapon) {
+    if (this.weapon === next) return
+    this.weapon = next
+    if (this.page === 'battles') this.show('battles', this.selection)
+    else if (this.page === 'pause' && this.sim.fight) {
+      this.load(arenas.indexOf(this.sim.fight.arena), false, true)
+    }
   }
   private changeChapter(delta: number) {
     this.chapter = (this.chapter + delta + chapters.length) % chapters.length
@@ -238,7 +274,10 @@ class Game {
     if (cmd === 'prev' || cmd === 'next') this.highlight(this.selection + (cmd === 'next' ? 1 : -1))
     if (cmd === 'left' || cmd === 'right') {
       if (this.page === 'levels') this.changeChapter(cmd === 'right' ? 1 : -1)
-      else this.highlight(this.selection + (cmd === 'right' ? 1 : -1))
+      else if (this.page === 'battles') {
+        this.audio.cue('select')
+        this.setWeapon(this.weapon === 'sns' ? 'longsword' : 'sns')
+      } else this.highlight(this.selection + (cmd === 'right' ? 1 : -1))
     }
     if (cmd === 'confirm' && this.buttons.length) this.action(this.buttons[this.selection].dataset.act!)
     if (cmd === 'retry' && (this.page === 'pause' || this.page === 'result')) this.action('retry')
@@ -265,6 +304,18 @@ class Game {
     if (this.page === 'play' && this.sim.outcome !== 'live') return
     if (name !== 'retry') this.audio.cue('open')
     if (name.startsWith('battle-')) return this.load(Number(name.slice(7)), false, true)
+    if (name === 'weapon-sns') return this.setWeapon('sns')
+    if (name === 'weapon-longsword') return this.setWeapon('longsword')
+    if (name.startsWith('train-') && fight?.isTraining) {
+      const sub = name.slice(6)
+      if (sub === 'reset') fight.resetTrainingStats()
+      else if (sub === 'idle' || sub === 'bow' || sub === 'stomp' || sub === 'spout') {
+        fight.setTrainingMode(sub)
+      }
+      if (this.page === 'pause') this.show('pause', this.selection)
+      else this.hud.update(this.sim)
+      return
+    }
     if (name.startsWith('tab-')) {
       this.chapter = Number(name.slice(4))
       return this.show('levels')
@@ -318,6 +369,7 @@ class Game {
         return
       case 'demo':
         if (this.demo) return this.endDemo()
+        if (fight?.isTraining) return
         this.demo = {
           sim: new Trial(this.sim.room),
           tape: inputs((fight ? combatDemos : routes)[this.sim.room.id]),
@@ -388,7 +440,7 @@ class Game {
   private dispatch(events: Trial['events']) {
     for (const event of events) {
       this.world.signal(event)
-      this.audio.cue(event.type)
+      this.audio.cue(event.type, event.amount)
     }
   }
   private frame = (time: number) => {

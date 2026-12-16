@@ -33,7 +33,7 @@ export type Room = Terrain & {
   amber: [Point, Point, Point]
   backdrop?: 'molt'
 }
-export type Arena = Terrain & { arena: 'shower' | 'cistern' }
+export type Arena = Terrain & { arena: 'shower' | 'cistern' | 'training' }
 export type Stage = Room | Arena
 export const point = (x: number, y: number): Point => ({ x, y })
 export const ground = (x: number, y: number, w: number, h = 798 - y): Surface => ({ x, y, w, h })

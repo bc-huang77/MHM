@@ -17,23 +17,36 @@ type Spark = {
 export class Effects {
   private sparks: Spark[] = []
   emit(e: Signal) {
-    if (['swingBlade', 'swingShield', 'snap', 'screech', 'wave'].includes(e.type)) return
+    if (
+      ['swingBlade', 'swingShield', 'snap', 'screech', 'wave', 'spiritGlint', 'auraDown'].includes(e.type)
+    )
+      return
     const dust = ['land', 'jump', 'slide', 'slope', 'roll', 'wall', 'vault', 'kick', 'mantle'].includes(
       e.type,
     )
     const hot = e.type === 'fall' || e.type === 'hit' || e.type === 'wound'
     const amber = ['win', 'amber', 'spring', 'weak', 'break', 'cut', 'slain'].includes(e.type)
     const purple = e.type === 'venom' || e.type === 'burst' || e.type === 'rupture'
-    const parry = e.type === 'parry' || e.type === 'guard'
-    const combat = ['cut', 'weak', 'break', 'slain', 'parry', 'guard', 'rupture', 'wound'].includes(
-      e.type,
-    )
+    const parry = e.type === 'parry' || e.type === 'guard' || e.type === 'spiritParry'
+    const aura = e.type === 'auraUp'
+    const combat = [
+      'cut',
+      'weak',
+      'break',
+      'slain',
+      'parry',
+      'spiritParry',
+      'auraUp',
+      'guard',
+      'rupture',
+      'wound',
+    ].includes(e.type)
     const count =
       e.type === 'win'
         ? 65
-        : e.type === 'weak' || e.type === 'rupture'
+        : e.type === 'weak' || e.type === 'rupture' || e.type === 'spiritParry'
           ? 24
-          : hot || amber || parry
+          : hot || amber || parry || aura
             ? 18
             : dust
               ? 8
@@ -43,27 +56,41 @@ export class Effects {
       const power =
         (dust ? 120 : e.type === 'win' ? 460 : combat ? 330 : 275) * (0.24 + Math.random() * 0.76)
       const tint =
-        e.type === 'parry'
+        e.type === 'parry' || e.type === 'spiritParry'
           ? i % 2
             ? '#8efffa'
             : '#ffe680'
-          : e.type === 'guard'
-            ? '#a4f8ff'
-            : e.type === 'rupture'
+          : aura
+            ? e.amount === 3
               ? i % 3 === 0
-                ? '#ffe480'
-                : '#f882ff'
-              : purple
-                ? '#f882ff'
-                : hot
-                  ? '#ff6d47'
-                  : amber
-                    ? i % 3 === 0 && combat
-                      ? '#fffbe6'
-                      : '#ffe580'
-                    : dust
-                      ? '#a4eaff'
-                      : '#6bffff'
+                ? '#fff0cc'
+                : i % 2
+                  ? '#ff5230'
+                  : '#c4142c'
+              : e.amount === 2
+                ? i % 2
+                  ? '#fff5b0'
+                  : '#ffb838'
+                : i % 2
+                  ? '#ffffff'
+                  : '#7ee8ff'
+            : e.type === 'guard'
+              ? '#a4f8ff'
+              : e.type === 'rupture'
+                ? i % 3 === 0
+                  ? '#ffe480'
+                  : '#f882ff'
+                : purple
+                  ? '#f882ff'
+                  : hot
+                    ? '#ff6d47'
+                    : amber
+                      ? i % 3 === 0 && combat
+                        ? '#fffbe6'
+                        : '#ffe580'
+                      : dust
+                        ? '#a4eaff'
+                        : '#6bffff'
       this.sparks.push({
         x: e.x,
         y: e.type === 'win' ? e.y - 62 : e.y,

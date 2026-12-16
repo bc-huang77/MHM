@@ -243,7 +243,8 @@
 [data-rank='1'] [data-hold='dash'],
 [data-rank='0'] [data-hold='silk'],
 [data-rank='1'] [data-hold='silk'],
-[data-rank='2'] [data-hold='silk'] {
+[data-rank='2'] [data-hold='silk'],
+[data-rank='3'] [data-hold='silk'] {
   visibility: hidden;
 }
 [data-device='touch'] .instruction {

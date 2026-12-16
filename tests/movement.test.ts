@@ -169,20 +169,20 @@ test('late buffered dash remembers aim even after the direction is released', ()
 
 test('hanging has a time limit and no passive regeneration, landing refreshes', () => {
   const sim = trial({ rank: 3 })
-  run(sim, 'RJ33 RXC28 RC215')
+  run(sim, 'RJ33 RXV28 RV215')
   assert.equal(sim.p.pose, 'hang')
   assert.equal(sim.p.bugs, 0)
-  run(sim, 'RC27')
+  run(sim, 'RV27')
   assert.equal(sim.p.hang, 0)
   assert.equal(sim.p.bugs, 0)
-  run(sim, 'RC80')
+  run(sim, 'RV80')
   assert.equal(sim.p.bugs, 1)
   assert.ok(sim.p.grounded)
 })
 
 test('a second pull may end in a second hold before touchdown', () => {
   const sim = trial()
-  const cues = run(sim, 'RJ26 RXC3 R26 RJ12 R3 RXC4 R30')
+  const cues = run(sim, 'RJ26 RXV3 R26 RJ12 R3 RXV4 R30')
   assert.deepEqual(cues, ['jump', 'dash', 'hang', 'flip', 'dash', 'hang'])
   assert.equal(sim.p.bugs, 0)
 })
@@ -244,9 +244,9 @@ test('a tap just before the ring is in range is buffered once; a stale hold cann
   assert.equal(stale.p.swing, null)
 })
 
-test('silk after a dash suspends even when a ring is nearby and a second bug is free', () => {
+test('roll after a dash suspends even when a ring is nearby and a second bug is free', () => {
   const sim = trial({ rings: [point(525, 252)] })
-  run(sim, 'RJ30 RX24 RC1 R28')
+  run(sim, 'RJ30 RX24 RV1 R28')
   assert.equal(sim.p.pose, 'hang')
   assert.equal(sim.targetRing, -1)
   assert.equal(sim.p.bugs, 1)
@@ -254,6 +254,41 @@ test('silk after a dash suspends even when a ring is nearby and a second bug is 
   assert.equal(sim.targetRing, 0)
   assert.deepEqual(run(sim, 'RC1'), ['swing'])
   assert.equal(sim.p.bugs, 0)
+})
+
+test('silk grabs a nearby ring during the dash hang window and never triggers hang', () => {
+  const withRing = trial({ rings: [point(525, 252)] })
+  run(withRing, 'RJ30 RX24')
+  assert.ok(withRing.p.hangWindow > 0)
+  assert.equal(withRing.targetRing, 0)
+  assert.deepEqual(run(withRing, 'RC1'), ['swing'])
+  assert.equal(withRing.p.pose, 'swing')
+  assert.equal(withRing.p.bugs, 0)
+
+  const noRing = trial({ rank: 3 })
+  const cues = run(noRing, 'RJ30 RX24 RC1 R28')
+  assert.ok(!cues.includes('hang'))
+  assert.equal(noRing.p.hang, 0)
+})
+
+test('roll triggers ground roll on ground, hang after dash, and no accidental roll when landing from dash', () => {
+  const groundRoll = trial({ rank: 3 })
+  assert.ok(run(groundRoll, 'V5').includes('roll'))
+  assert.equal(groundRoll.p.pose, 'roll')
+
+  const airHang = trial({ rank: 3 })
+  const airCues = run(airHang, 'RJ30 RX6 RV1 R25')
+  assert.ok(airCues.includes('hang'))
+  assert.ok(!airCues.includes('roll'))
+
+  const landFromDash = trial({ rank: 3 })
+  const landCues = run(landFromDash, 'RJ12 RDX5 RDXV2 R30')
+  assert.ok(landCues.includes('dash'))
+  assert.ok(landCues.includes('land'))
+  assert.ok(!landCues.includes('hang'))
+  assert.ok(!landCues.includes('roll'))
+  assert.equal(landFromDash.p.pendingHang, false)
+  assert.ok(landFromDash.p.grounded)
 })
 
 test('one tap per action transfers to the next ring without refunding twice', () => {
@@ -371,8 +406,8 @@ test('touching a wall cancels ascent, neutral continues sliding and an opposite 
   assert.ok(p.x < 300 && p.y < y)
 })
 
-test('quick taps during the pull or the follow-up window latch suspension without holding silk', () => {
-  for (const tape of ['RJ30 RX6 RC1 R25', 'RJ30 RX25 RC1 R5']) {
+test('quick taps during the pull or the follow-up window latch suspension without holding roll', () => {
+  for (const tape of ['RJ30 RX6 RV1 R25', 'RJ30 RX25 RV1 R5']) {
     const sim = trial({ rank: 3 })
     assert.ok(run(sim, tape).includes('hang'))
     const { x, y } = sim.p
@@ -394,7 +429,7 @@ test('quick taps during the pull or the follow-up window latch suspension withou
 test('a single tap expires after two seconds, and a normal jump flips before timeout', () => {
   for (const flip of [true, false]) {
     const sim = trial({ rank: 3 })
-    run(sim, 'RJ30 RX23 RC1 _238')
+    run(sim, 'RJ30 RX23 RV1 _238')
     assert.equal(sim.p.pose, 'hang')
     assert.equal(sim.p.bugs, 0)
     if (flip) {

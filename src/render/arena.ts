@@ -1,4 +1,5 @@
 import { floor } from '../levels/arenas.ts'
+import type { Arena } from '../levels/model.ts'
 import { clamp, seeded, TAU, type Point } from '../core/math.ts'
 import { VIEW } from '../character/tuning.ts'
 import type { Hunter } from '../character/hunter.ts'
@@ -6,14 +7,60 @@ import type { Fight } from '../combat/fight.ts'
 import { sprite, type Art, type Context } from './assets.ts'
 
 // Paint the whole shelf, including the extra scenery exposed at the widest boss zoom.
-export function shelf(art: Art, boss: boolean) {
+export function shelf(art: Art, kind: Arena['arena']) {
+  const boss = kind === 'cistern'
+  const training = kind === 'training'
   const layer = document.createElement('canvas')
   layer.width = 1800
   layer.height = 365
   const c = layer.getContext('2d')!
   c.imageSmoothingEnabled = false
-  const rng = seeded(boss ? 43 : 92)
+  const rng = seeded(training ? 71 : boss ? 43 : 92)
   c.translate(260, 80)
+  if (training) {
+    const plants = [art.fern, art.rock, art.flower]
+    for (let x = -205; x < 1530; x += 48 + rng() * 92) {
+      if (x > 64 && x < 1216) continue
+      sprite(c, plants[Math.floor(rng() * plants.length)], x, 8, 56 + rng() * 62, 0.5, 1)
+    }
+    // Crisp wooden dojo deck tiled from art.wood with beveled top edge & 100px range ticks
+    const tileW = 450
+    for (let x = -260; x < 1540; x += tileW) {
+      c.drawImage(art.wood, x, -4, tileW, 290)
+    }
+    c.fillStyle = '#e2cca1'
+    c.fillRect(-260, -2, 1800, 3)
+    c.fillStyle = '#9c744c'
+    c.fillRect(-260, 1, 1800, 4)
+    c.fillStyle = '#382417cc'
+    c.fillRect(-260, 5, 1800, 2)
+    // Subtle plank seams
+    c.fillStyle = '#25150b88'
+    for (let x = -240; x < 1540; x += 120) {
+      c.fillRect(x, 6, 2, 180)
+    }
+    // Subtle dojo spacing ruler anchored at Toadversary (x = 840): minor 50px, major 100px ticks
+    c.font = '700 11px "Microsoft YaHei UI", monospace'
+    c.textAlign = 'center'
+    for (let d = -700; d <= 300; d += 50) {
+      const x = 840 + d
+      const major = d % 100 === 0
+      const zero = d === 0
+      c.fillStyle = zero ? '#ffe6a3cc' : major ? '#ead5a899' : '#c4aa7e55'
+      c.fillRect(x - 1, -1, zero ? 3 : 2, zero ? 16 : major ? 12 : 7)
+      if (major && d !== 0) {
+        c.fillStyle = '#f2e0ba88'
+        c.fillText(String(Math.abs(d)), x, 24)
+      }
+    }
+    const shade = c.createLinearGradient(0, 18, 0, 190)
+    shade.addColorStop(0, '#09121f18')
+    shade.addColorStop(0.5, '#050d1cb0')
+    shade.addColorStop(1, '#020917ef')
+    c.fillStyle = shade
+    c.fillRect(-260, 18, 1800, 260)
+    return layer
+  }
   const plants = boss ? [art.rock, art.fungus] : [art.bloom, art.flower, art.fern, art.rock]
   for (let x = -205; x < 1530; x += 25 + rng() * 96) {
     const side = x < 79 || x > 1201
@@ -81,15 +128,17 @@ export class ArenaCamera {
       if (!e.hp) continue
       lo = Math.min(lo, e.x)
       hi = Math.max(hi, e.x)
-      const tail = e.boss ? 305 : e.flying ? 119 : 137
-      const nose = e.boss ? 210 : e.flying ? 109 : 130
+      const tail = e.boss ? 305 : e.dummy ? 155 : e.flying ? 119 : 137
+      const nose = e.boss ? 210 : e.dummy ? 155 : e.flying ? 109 : 130
       left = Math.min(left, e.x - (e.face === 1 ? tail : nose))
       right = Math.max(right, e.x + (e.face === 1 ? nose : tail))
     }
     const span = hi - lo
     const natural = f.isBoss
       ? clamp(1.17 - (span - 288) * 0.00053, 0.87, 1.17)
-      : clamp(1.4 - (span - 408) * 0.0006, 1.02, 1.4)
+      : f.isTraining
+        ? clamp(1.22 - (span - 360) * 0.00055, 0.96, 1.22)
+        : clamp(1.4 - (span - 408) * 0.0006, 1.02, 1.4)
     const fit = 1280 / (right - left + 94)
     const height = floor - p.y
     const zoom = Math.min(natural, fit, 520 / (height + 97))
@@ -102,7 +151,7 @@ export class ArenaCamera {
     this.center += (target - this.center) * (this.ready ? 1 - Math.exp(-dt * 6) : 1)
     this.center = clamp(this.center, p.x - half + 104, p.x + half - 104)
     const rise = height * this.zoom
-    const base = f.isBoss ? 538 : 552
+    const base = f.isBoss ? 538 : f.isTraining ? 548 : 552
     this.ground += (base + clamp(rise - 302, 0, 127) - this.ground) * smooth
     this.ground = Math.max(this.ground, Math.min(682, rise + 164))
     this.ready = true
@@ -111,22 +160,23 @@ export class ArenaCamera {
   background(c: Context, art: Art, f: Fight, t: number) {
     const x = -40 - (this.center - 640) * 0.073
     const y = -38 + (this.ground - 540) * 0.17
-    c.drawImage(art[f.arena.arena], x, y, 1360, 784)
+    const bg = f.arena.arena === 'training' ? 'canopy' : f.arena.arena
+    c.drawImage(art[bg], x, y, 1360, 784)
     const mist = c.createLinearGradient(0, 245, 0, 560)
     mist.addColorStop(0, '#0917360c')
-    mist.addColorStop(0.77, f.isBoss ? '#829bd452' : '#77d7e45c')
-    mist.addColorStop(1, '#11335465')
+    mist.addColorStop(0.77, f.isBoss ? '#829bd452' : f.isTraining ? '#6ac5c938' : '#77d7e45c')
+    mist.addColorStop(1, f.isTraining ? '#102b3e58' : '#11335465')
     c.fillStyle = mist
     c.fillRect(0, 0, 1280, 720)
     for (const m of motes) {
       const { r } = m
-      if (f.isBoss) {
+      if (f.isBoss || f.isTraining) {
         const ratio = 0.5 + r * 0.8
         const a = t * ratio
-        const u = Math.round((m.x + a * 21 + 19 * Math.sin(a * 0.7) + 1280) % 1280)
+        const u = Math.round((m.x + a * (f.isTraining ? 14 : 21) + 19 * Math.sin(a * 0.7) + 1280) % 1280)
         const v = Math.round((m.y + 12 * Math.cos(a) + 720 - ((a * 12) % 720)) % 720)
-        c.globalAlpha = 0.67 + 0.3 * Math.sin(a * 2 + m.x)
-        c.fillStyle = r > 0.66 ? '#ffc3fe' : '#d5fbff'
+        c.globalAlpha = (f.isTraining ? 0.42 : 0.67) + 0.25 * Math.sin(a * 2 + m.x)
+        c.fillStyle = f.isTraining ? (r > 0.62 ? '#ffe7a6' : '#b8f7e6') : r > 0.66 ? '#ffc3fe' : '#d5fbff'
         c.fillRect(u, v, 1 + r * 2, 1 + r * 2)
       } else {
         const u = Math.round((m.x - ((t * (0.78 + r) * 56) % 1280) + 1280) % 1280)

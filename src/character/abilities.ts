@@ -49,17 +49,7 @@ export function finishDash(p: Hunter, rank: number) {
 }
 
 export function ringInReach(p: Hunter, room: Stage): number {
-  if (
-    room.rank < 4 ||
-    !room.rings ||
-    !p.bugs ||
-    p.swing ||
-    p.grounded ||
-    p.low ||
-    p.dash ||
-    p.hangWindow > 0 ||
-    p.hang > 0
-  )
+  if (room.rank < 4 || !room.rings || !p.bugs || p.swing || p.grounded || p.low || p.dash || p.hang > 0)
     return -1
   let result = -1,
     best: number = T.tether

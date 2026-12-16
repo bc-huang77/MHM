@@ -1,13 +1,17 @@
 // Paths relative to index.html work both over HTTP and in the offline build.
 const folders = {
   ui: ['title', 'crest'],
-  hunter: ['poses', 'strikes', 'arcs'],
-  beasts: ['wroggi', 'remobra', 'jagras', 'miasma'],
+  hunter: ['poses', 'strikes', 'arcs', 'lsPoses', 'lsStrikes'],
+  beasts: ['wroggi', 'remobra', 'jagras', 'toadversary', 'miasma'],
   objects: ['amber', 'flag', 'bug', 'ring', 'ray', 'thorn'],
   plants: ['fern', 'flower', 'rock', 'ivy', 'bloom', 'bell', 'fungus'],
   terrain: ['moss', 'wood', 'shale'],
   zones: ['canopy', 'roots', 'nest', 'falls', 'ravine', 'hollow', 'veil', 'molt', 'shower', 'cistern'],
 } as const
+const assetFiles: Partial<Record<Sprite, string>> = {
+  lsPoses: 'ls-poses.png',
+  lsStrikes: 'ls-strikes.webp',
+}
 export type Sprite = (typeof folders)[keyof typeof folders][number]
 export type Art = Record<Sprite, HTMLImageElement>
 export type Context = CanvasRenderingContext2D
@@ -18,7 +22,9 @@ export async function loadArt() {
     Object.entries(folders).flatMap(([folder, names]) =>
       names.map(async (name) => {
         const img = new Image()
-        img.src = `assets/${folder}/${name}.${name === 'poses' ? 'png' : name === 'crest' ? 'svg' : 'webp'}`
+        const file =
+          assetFiles[name] ?? `${name}.${name === 'poses' ? 'png' : name === 'crest' ? 'svg' : 'webp'}`
+        img.src = `assets/${folder}/${file}`
         try {
           await img.decode()
         } catch {

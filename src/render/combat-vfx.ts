@@ -1,12 +1,59 @@
+import type { Hunter } from '../character/hunter.ts'
 import { clamp, TAU } from '../core/math.ts'
 import type { Signal } from '../core/trial.ts'
 import { floor } from '../levels/arenas.ts'
+import type { AuraLevel } from '../combat/actions.ts'
 import { frameOf } from '../combat/atlas.ts'
-import { dartTick, exhaleTick, type Beast } from '../combat/enemies.ts'
+import { dartTick, exhaleTick, spoutTick, type Beast } from '../combat/enemies.ts'
 import type { Fight } from '../combat/fight.ts'
 import type { Context } from './assets.ts'
 
 const { cos, sin, PI, round, max, min, abs } = Math
+
+type LsPalette = {
+  outer: string
+  mid: string
+  core: string
+  wind: string
+  ember: string
+}
+
+function lsPalette(tier: AuraLevel): LsPalette {
+  if (tier === 3) {
+    return {
+      outer: '#c4142c',
+      mid: '#ff5230',
+      core: '#fff2c4',
+      wind: '#ff7a52',
+      ember: '#ff4a2e',
+    }
+  }
+  if (tier === 2) {
+    return {
+      outer: '#ff9c2a',
+      mid: '#ffd257',
+      core: '#fff5b0',
+      wind: '#ffe078',
+      ember: '#ffb838',
+    }
+  }
+  if (tier === 1) {
+    return {
+      outer: '#7ee8ff',
+      mid: '#a8f6ff',
+      core: '#ffffff',
+      wind: '#d8ffff',
+      ember: '#e8ffff',
+    }
+  }
+  return {
+    outer: '#54d8f2',
+    mid: '#8cf0ff',
+    core: '#e8ffff',
+    wind: '#6ff0ff',
+    ember: '#9ef6ff',
+  }
+}
 
 const WROGGI_RUN = frameOf('wroggi', 'run', 0)
 const WROGGI_PIVOT = frameOf('wroggi', 'pivot', 0)
@@ -58,13 +105,26 @@ type Ring = {
 }
 
 type Burst = {
-  kind: 'cut' | 'weak' | 'rupture' | 'parry' | 'guard' | 'break' | 'slain'
+  kind:
+    | 'cut'
+    | 'weak'
+    | 'rupture'
+    | 'parry'
+    | 'guard'
+    | 'break'
+    | 'slain'
+    | 'spiritGlint'
+    | 'spiritParry'
+    | 'auraUp'
   x: number
   y: number
   angle: number
   scale: number
   age: number
   life: number
+  color?: string
+  mid?: string
+  core?: string
 }
 
 type Wisp = {
@@ -143,6 +203,242 @@ function drawTaperedCrescent(
   c.closePath()
   c.fill()
   c.restore()
+}
+
+function drawKatanaCrescent(
+  c: Context,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  a0: number,
+  a1: number,
+  peakWidth: number,
+  pal: LsPalette,
+  alpha: number,
+  windShear = true,
+  steps = 20,
+) {
+  if (alpha <= 0.02 || abs(a1 - a0) < 0.05) return
+  const span = a1 - a0
+  const dir = Math.sign(span) || 1
+  if (windShear) {
+    drawTaperedCrescent(
+      c,
+      cx,
+      cy,
+      rx + 10,
+      ry + 8,
+      a0 + span * 0.14,
+      a1 + dir * 0.06,
+      max(3, peakWidth * 0.24),
+      '#6ff0ff',
+      14,
+      0.58 * alpha,
+    )
+    drawTaperedCrescent(
+      c,
+      cx,
+      cy,
+      rx + 17,
+      ry + 13,
+      a0 + span * 0.34,
+      a1 + dir * 0.04,
+      max(2, peakWidth * 0.12),
+      '#c8ffff',
+      10,
+      0.38 * alpha,
+    )
+  }
+  drawTaperedCrescent(c, cx, cy, rx, ry, a0, a1, peakWidth, pal.outer, steps, 0.85 * alpha)
+  drawTaperedCrescent(
+    c,
+    cx,
+    cy,
+    rx - 1,
+    ry - 1,
+    a0 + span * 0.12,
+    a1,
+    peakWidth * 0.62,
+    pal.mid,
+    steps,
+    0.94 * alpha,
+  )
+  drawTaperedCrescent(
+    c,
+    cx,
+    cy,
+    rx - 2,
+    ry - 2,
+    a0 + span * 0.32,
+    a1 + dir * 0.02,
+    max(3, peakWidth * 0.3),
+    pal.core,
+    max(10, steps - 4),
+    0.98 * alpha,
+  )
+}
+
+function drawThrustLance(c: Context, x: number, y: number, face: number, u: number, pal: LsPalette) {
+  const pulse = sin(clamp(u, 0, 1) * PI)
+  if (pulse <= 0.03) return
+  const extend = min(1, u * 3.1)
+  const reach = 148 * (0.45 + 0.55 * extend)
+  c.save()
+  c.translate(snap(x + face * 16), snap(y - 45))
+  c.scale(face, 1)
+
+  // Outer aura needle-lance cone
+  c.globalAlpha = 0.78 * pulse
+  c.fillStyle = pal.outer
+  c.beginPath()
+  c.moveTo(0, -13 * pulse)
+  c.lineTo(snap(reach * 0.65), -8 * pulse)
+  c.lineTo(snap(reach), 0)
+  c.lineTo(snap(reach * 0.65), 8 * pulse)
+  c.lineTo(0, 13 * pulse)
+  c.lineTo(14, 0)
+  c.closePath()
+  c.fill()
+
+  // Mid bright lance
+  c.globalAlpha = 0.92 * pulse
+  c.fillStyle = pal.mid
+  c.beginPath()
+  c.moveTo(8, -7.5 * pulse)
+  c.lineTo(snap(reach * 0.72), -4.5 * pulse)
+  c.lineTo(snap(reach * 0.96), 0)
+  c.lineTo(snap(reach * 0.72), 4.5 * pulse)
+  c.lineTo(8, 7.5 * pulse)
+  c.lineTo(18, 0)
+  c.closePath()
+  c.fill()
+
+  // Crisp elongated diamond core
+  c.globalAlpha = 0.98 * pulse
+  c.fillStyle = pal.core
+  c.beginPath()
+  c.moveTo(22, 0)
+  c.lineTo(snap(reach * 0.56), -3.5 * pulse)
+  c.lineTo(snap(reach * 0.94), 0)
+  c.lineTo(snap(reach * 0.56), 3.5 * pulse)
+  c.closePath()
+  c.fill()
+
+  // Concentric tip shock-rings along the lance axis
+  const rings = [
+    [0.52, 18, 3, pal.wind],
+    [0.78, 25, 2.5, pal.mid],
+    [0.95, 16, 2, pal.core],
+  ] as const
+  for (let i = 0; i < rings.length; i++) {
+    const [pos, maxR, lw, col] = rings[i]
+    const ru = clamp((u - i * 0.1) / 0.75, 0, 1)
+    if (ru <= 0.02) continue
+    const rad = (6 + maxR * ru) * (0.8 + 0.2 * pulse)
+    c.save()
+    c.translate(snap(reach * pos), 0)
+    c.scale(0.28, 1)
+    c.globalAlpha = (1 - ru * 0.75) * pulse
+    c.strokeStyle = col
+    c.lineWidth = lw
+    c.beginPath()
+    c.arc(0, 0, rad, 0, TAU)
+    c.stroke()
+    c.restore()
+  }
+
+  // Cyan wind-shear speed hairlines flanking the thrust
+  c.globalAlpha = 0.72 * pulse
+  c.fillStyle = '#6ff0ff'
+  c.fillRect(snap(reach * 0.14), -17, snap(reach * 0.54), 2)
+  c.fillRect(snap(reach * 0.24), 15, snap(reach * 0.48), 2)
+  c.restore()
+}
+
+function drawGpCounterCross(c: Context, x: number, y: number, face: number, age: number, pal: LsPalette) {
+  if (age < 10 || age > 35) return
+  const u = clamp((age - 10) / 24, 0, 1)
+  const fade = clamp(1 - max(0, age - 23) / 12, 0, 1)
+  const prog1 = clamp((age - 10) / 11, 0, 1)
+  const prog2 = clamp((age - 13) / 11, 0, 1)
+  const tilt = (14 * PI) / 180
+
+  c.save()
+  c.translate(snap(x + face * 18), snap(y - 48))
+  c.scale(face, 1)
+
+  // Crescent 1 (+14 deg)
+  if (prog1 > 0.02) {
+    c.save()
+    c.rotate(tilt)
+    const aEnd = -PI * 0.76 + prog1 * PI * 1.14
+    const aStart = max(-PI * 0.84, aEnd - (0.95 + 0.4 * sin(prog1 * PI)))
+    drawKatanaCrescent(c, 0, 0, 162, 58, aStart, aEnd, 24, pal, fade, true, 20)
+    c.restore()
+  }
+
+  // Crescent 2 (-14 deg, crossed MHR ID 155 Iai Spirit Slash twin ribbons)
+  if (prog2 > 0.02) {
+    c.save()
+    c.rotate(-tilt)
+    const aEnd = PI * 0.38 - prog2 * PI * 1.14
+    const aStart = min(PI * 0.46, aEnd + (0.95 + 0.4 * sin(prog2 * PI)))
+    drawKatanaCrescent(c, 4, -2, 162, 58, aStart, aEnd, 22, pal, fade * 0.96, true, 20)
+    c.restore()
+  }
+
+  // 200px razor horizontal cut-line across the slash plane (-36..+164)
+  if (age >= 12) {
+    const cutU = clamp((age - 12) / 23, 0, 1)
+    const cutAlpha = sin(min(1, cutU * 3.8) * (PI / 2)) * clamp(1 - max(0, cutU - 0.42) / 0.58, 0, 1)
+    if (cutAlpha > 0.02) {
+      const halfSpan = 100 * (0.45 + 0.55 * min(1, cutU * 4.2))
+      const cx = 64
+      const thickOut = max(2, 7 * (1 - cutU * 0.55))
+      const thickCore = max(1.5, 3 * (1 - cutU * 0.45))
+
+      // Outer aura cut bar
+      c.globalAlpha = 0.78 * cutAlpha
+      c.fillStyle = pal.outer
+      c.beginPath()
+      c.moveTo(snap(cx - halfSpan), 0)
+      c.lineTo(snap(cx), -thickOut)
+      c.lineTo(snap(cx + halfSpan), 0)
+      c.lineTo(snap(cx), thickOut)
+      c.closePath()
+      c.fill()
+
+      // Mid luminous ribbon
+      c.globalAlpha = 0.92 * cutAlpha
+      c.fillStyle = pal.mid
+      c.beginPath()
+      c.moveTo(snap(cx - halfSpan * 0.96), 0)
+      c.lineTo(snap(cx), -thickOut * 0.56)
+      c.lineTo(snap(cx + halfSpan * 0.96), 0)
+      c.lineTo(snap(cx), thickOut * 0.56)
+      c.closePath()
+      c.fill()
+
+      // Blinding 200px white-core razor line
+      c.globalAlpha = cutAlpha
+      c.fillStyle = '#ffffff'
+      c.beginPath()
+      c.moveTo(snap(cx - halfSpan), 0)
+      c.lineTo(snap(cx), -thickCore)
+      c.lineTo(snap(cx + halfSpan), 0)
+      c.lineTo(snap(cx), thickCore)
+      c.closePath()
+      c.fill()
+
+      // Sharp central cross-glint along the cut plane
+      const glintH = 26 * cutAlpha
+      c.fillStyle = pal.core
+      c.fillRect(snap(cx - 2), snap(-glintH), 4, snap(glintH * 2))
+    }
+  }
+  c.restore()
+  void u
 }
 
 function drawFangCrescent(c: Context, x: number, y: number, face: number, scale: number, alpha: number) {
@@ -369,6 +665,8 @@ export class CombatVfx {
   private tracks = new WeakMap<Beast, Track>()
   private seed = 1337
   private lastClock = -1
+  private lastHunterKey?: string
+  private lsTrailCd = 0
 
   private rng() {
     this.seed = (this.seed * 1664525 + 1013904223) >>> 0
@@ -382,6 +680,8 @@ export class CombatVfx {
     this.bursts.length = 0
     this.wisps.length = 0
     this.tracks = new WeakMap<Beast, Track>()
+    this.lastHunterKey = undefined
+    this.lsTrailCd = 0
   }
 
   private spawnDust(
@@ -630,6 +930,149 @@ export class CombatVfx {
       }
       return
     }
+    if (type === 'spiritGlint') {
+      const gy = y - 14
+      this.bursts.push({ kind: 'spiritGlint', x, y: gy, angle: 0, scale: 1.05, age: 0, life: 0.22 })
+      this.rings.push({
+        x,
+        y: gy,
+        r0: 26,
+        r1: 6,
+        sy: 1,
+        w: 3,
+        age: 0,
+        life: 0.18,
+        color: '#78fff8',
+        inner: '#ffffff',
+      })
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + 0.25
+        const spd = 150 + this.rng() * 140
+        this.streaks.push({
+          x,
+          y: gy,
+          vx: cos(a) * spd,
+          vy: sin(a) * spd,
+          len: 8 + this.rng() * 6,
+          w: 2,
+          age: 0,
+          life: 0.14 + this.rng() * 0.08,
+          color: i % 2 ? '#ffffff' : '#78fff8',
+          gravity: 40,
+          drag: 5,
+        })
+      }
+      return
+    }
+    if (type === 'spiritParry') {
+      this.bursts.push({ kind: 'spiritParry', x, y, angle: 0, scale: 1.45, age: 0, life: 0.3 })
+      this.rings.push(
+        {
+          x,
+          y,
+          r0: 12,
+          r1: 96,
+          sy: 1,
+          w: 6,
+          age: 0,
+          life: 0.26,
+          color: '#78fff8',
+          inner: '#ffffff',
+          notches: 6,
+        },
+        {
+          x,
+          y,
+          r0: 6,
+          r1: 58,
+          sy: 1,
+          w: 3.5,
+          age: 0,
+          life: 0.21,
+          color: '#ffe680',
+        },
+      )
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU + (this.rng() - 0.5) * 0.18
+        const spd = 270 + this.rng() * 260
+        this.streaks.push({
+          x,
+          y,
+          vx: cos(a) * spd,
+          vy: sin(a) * spd,
+          len: 13 + this.rng() * 13,
+          w: i % 3 === 0 ? 3 : 2,
+          age: 0,
+          life: 0.2 + this.rng() * 0.14,
+          color: i % 3 === 0 ? '#ffffff' : i % 2 ? '#78fff8' : '#ffe680',
+          gravity: 70,
+          drag: 4,
+        })
+      }
+      return
+    }
+    if (type === 'auraUp') {
+      const tier = clamp(e.amount ?? 1, 1, 3) as AuraLevel
+      const pal = lsPalette(tier)
+      this.bursts.push({
+        kind: 'auraUp',
+        x,
+        y: y - 8,
+        angle: 0,
+        scale: 1 + tier * 0.12,
+        age: 0,
+        life: 0.36,
+        color: pal.outer,
+        mid: pal.mid,
+        core: pal.core,
+      })
+      this.rings.push(
+        {
+          x,
+          y: y - 6,
+          r0: 14,
+          r1: 112 + tier * 10,
+          sy: 1,
+          w: 6,
+          age: 0,
+          life: 0.34,
+          color: pal.mid,
+          inner: pal.core,
+          notches: 8,
+        },
+        {
+          x,
+          y: floor,
+          r0: 18,
+          r1: 124 + tier * 10,
+          sy: 0.16,
+          w: 4,
+          age: 0,
+          life: 0.32,
+          color: pal.outer,
+          inner: pal.core,
+          back: true,
+        },
+      )
+      for (let i = 0; i < 14; i++) {
+        const ox = (this.rng() - 0.5) * 58
+        const oy = (this.rng() - 0.5) * 44
+        this.streaks.push({
+          x: x + ox,
+          y: y + oy,
+          vx: ox * 1.4,
+          vy: -240 - this.rng() * 240,
+          len: 14 + this.rng() * 18,
+          w: i % 2 ? 2.5 : 2,
+          age: 0,
+          life: 0.28 + this.rng() * 0.2,
+          color: i % 3 === 0 ? pal.core : i % 2 ? pal.mid : pal.outer,
+          gravity: -90,
+          drag: 1.6,
+        })
+      }
+      return
+    }
     if (type === 'guard') {
       this.bursts.push({ kind: 'guard', x, y, angle: 0, scale: 0.9, age: 0, life: 0.18 })
       this.rings.push({ x, y, r0: 6, r1: 36, sy: 1, w: 3, age: 0, life: 0.16, color: '#8ef5ff' })
@@ -770,10 +1213,104 @@ export class CombatVfx {
     this.spawnDust(e.x + 45, floor, 3, 1, 160, 1.15, true, true)
   }
 
-  update(f: Fight, dt: number) {
+  update(f: Fight, p: Hunter, dt: number) {
     const step = clamp(dt, 0, 0.05)
     if (f.clock < this.lastClock) this.clear()
     this.lastClock = f.clock
+
+    // Long Sword action-driven ground/air particles (fade slide dust, plunge wind & touchdown shock)
+    if (f.weapon === 'longsword') {
+      const a = f.action
+      const key = a?.key
+      this.lsTrailCd -= step
+      if (key === 'fade' && p.grounded && a && a.age >= 10 && a.age <= 28 && this.lsTrailCd <= 0) {
+        this.lsTrailCd = 0.038
+        this.spawnDust(p.x + p.face * 10, floor, 3, p.face, 145, 0.95, true)
+        this.spawnSplashDroplets(p.x + p.face * 12, floor - 2, 2, p.face, 155, '#b8f4ff')
+      } else if (
+        key === 'gpCounter' &&
+        p.grounded &&
+        a &&
+        a.age >= 4 &&
+        a.age <= 18 &&
+        this.lsTrailCd <= 0
+      ) {
+        this.lsTrailCd = 0.036
+        const pal = lsPalette(f.auraLevel)
+        this.spawnDust(p.x - p.face * 14, floor, 3, -p.face, 165, 1.05, true)
+        this.streaks.push({
+          x: p.x - p.face * 8,
+          y: p.y - 18 - this.rng() * 34,
+          vx: -p.face * (180 + this.rng() * 140),
+          vy: -30 - this.rng() * 50,
+          len: 14 + this.rng() * 14,
+          w: 2,
+          age: 0,
+          life: 0.16,
+          color: this.rng() < 0.5 ? pal.core : pal.mid,
+          gravity: 40,
+          drag: 3,
+        })
+      } else if (key === 'airPlunge' && !p.grounded && a && a.age >= 6 && this.lsTrailCd <= 0) {
+        this.lsTrailCd = 0.024
+        const pal = lsPalette(f.auraLevel)
+        for (const side of [-1, 1]) {
+          this.streaks.push({
+            x: p.x + side * (22 + this.rng() * 14),
+            y: p.y - 24 - this.rng() * 44,
+            vx: side * 12,
+            vy: -340 - this.rng() * 140,
+            len: 20 + this.rng() * 16,
+            w: side > 0 ? 2 : 2.5,
+            age: 0,
+            life: 0.14 + this.rng() * 0.07,
+            color: this.rng() < 0.45 ? '#78f2ff' : pal.mid,
+            gravity: 0,
+            drag: 1.4,
+          })
+        }
+      }
+      if (key === 'airPlungeLand' && this.lastHunterKey !== 'airPlungeLand') {
+        const pal = lsPalette(f.auraLevel)
+        const ix = p.x + p.face * 52
+        this.rings.push(
+          {
+            x: ix,
+            y: floor,
+            r0: 16,
+            r1: 138,
+            sy: 0.16,
+            w: 5,
+            age: 0,
+            life: 0.3,
+            color: pal.mid,
+            inner: pal.core,
+            notches: 8,
+            back: true,
+          },
+          {
+            x: ix,
+            y: floor - 14,
+            r0: 10,
+            r1: 72,
+            sy: 0.65,
+            w: 4,
+            age: 0,
+            life: 0.22,
+            color: pal.outer,
+            inner: pal.core,
+          },
+        )
+        this.spawnDust(ix - 18, floor, 6, -1, 165, 1.25, true)
+        this.spawnDust(ix + 18, floor, 6, 1, 165, 1.25, true)
+        this.spawnSplashDroplets(ix, floor - 2, 10, 0, 215, '#9abfd4')
+        this.spawnSplashDroplets(ix, floor - 3, 8, 0, 185, '#c4f7ff')
+        this.spawnSplashDroplets(ix, floor - 4, 8, 0, 240, pal.ember)
+      }
+      this.lastHunterKey = key
+    } else {
+      this.lastHunterKey = undefined
+    }
 
     for (const e of f.enemies) {
       if (!e.hp && e.age >= e.duration && !e.boss) continue
@@ -863,7 +1400,7 @@ export class CombatVfx {
           if (frame === WROGGI_PIVOT + 2 || frame === WROGGI_PIVOT + 5) {
             this.spawnDust(e.x, floor, 4, 0, 75, 0.9, true, true)
           }
-        } else if (!e.boss && !e.flying && e.phase === 'chase') {
+        } else if (!e.boss && !e.flying && !e.dummy && e.phase === 'chase') {
           if (
             frame === JAGRAS_RUN ||
             frame === JAGRAS_RUN + 1 ||
@@ -1018,6 +1555,69 @@ export class CombatVfx {
         while (tr.roarBeat < beats.length && e.age >= beats[tr.roarBeat]) {
           this.emitRoarWave(e, tr.roarBeat)
           tr.roarBeat++
+        }
+      }
+
+      // Toadversary mechanical stomp shockwave & water spout muzzle burst
+      if (e.dummy) {
+        if (e.phase === 'strike' && e.attack === 'stomp' && e.fraction >= 0.16 && !tr.braked) {
+          tr.braked = true
+          const cx = e.x + e.face * 95
+          this.rings.push(
+            {
+              x: cx,
+              y: floor,
+              r0: 28,
+              r1: 175,
+              sy: 0.18,
+              w: 6,
+              age: 0,
+              life: 0.3,
+              color: '#ff9e4a',
+              inner: '#fff2be',
+              notches: 8,
+              back: true,
+            },
+            {
+              x: e.x + e.face * 24,
+              y: floor - 8,
+              r0: 14,
+              r1: 72,
+              sy: 0.45,
+              w: 4,
+              age: 0,
+              life: 0.22,
+              color: '#ffd285',
+            },
+          )
+          this.spawnDust(e.x - 24, floor, 6, -1, 165, 1.2, false)
+          this.spawnDust(e.x + 24, floor, 6, 1, 165, 1.2, false)
+        }
+        if (e.attack === 'spout') {
+          if (e.phase === 'wind') {
+            tr.sporeCd -= step
+            if (tr.sporeCd <= 0) {
+              tr.sporeCd = 0.05
+              this.spawnSporeInward(e.mouth.x, e.mouth.y, 44, 2, '#78eeff')
+            }
+          }
+          if (e.phase === 'strike' && e.age >= spoutTick && !tr.darted) {
+            tr.darted = true
+            const m = e.mouth
+            this.rings.push({
+              x: m.x,
+              y: m.y,
+              r0: 6,
+              r1: 38,
+              sy: 1,
+              w: 3.5,
+              age: 0,
+              life: 0.22,
+              color: '#78eeff',
+              inner: '#ffffff',
+            })
+            this.spawnSplashDroplets(m.x, m.y, 8, e.face, 195, '#9cf6ff')
+          }
         }
       }
 
@@ -1264,7 +1864,7 @@ export class CombatVfx {
         c.fillStyle = core
         const cs = max(3, snap(10 * (1 - u * 0.7)))
         c.fillRect(-cs, -cs, cs * 2, cs * 2)
-      } else if (b.kind === 'parry') {
+      } else if (b.kind === 'parry' || b.kind === 'spiritParry') {
         // Ultra-crisp 4-point cyan-gold cross-gleam + diamond core
         const rH = 54 * b.scale * grow
         const rV = 62 * b.scale * grow
@@ -1283,7 +1883,7 @@ export class CombatVfx {
         c.fill()
 
         // Diagonal gold glint
-        const rD = 30 * b.scale * grow
+        const rD = (b.kind === 'spiritParry' ? 36 : 30) * b.scale * grow
         c.fillStyle = '#ffe878'
         c.beginPath()
         for (let i = 0; i < 4; i++) {
@@ -1306,6 +1906,67 @@ export class CombatVfx {
         c.lineTo(-w * 0.45, -w * 0.45)
         c.closePath()
         c.fill()
+      } else if (b.kind === 'spiritGlint') {
+        const rH = 26 * b.scale * grow
+        const rV = 32 * b.scale * grow
+        const w = 4.5 * (1 - u * 0.65)
+        c.fillStyle = '#78fff8'
+        c.beginPath()
+        c.moveTo(0, -rV)
+        c.lineTo(w, -w)
+        c.lineTo(rH, 0)
+        c.lineTo(w, w)
+        c.lineTo(0, rV)
+        c.lineTo(-w, w)
+        c.lineTo(-rH, 0)
+        c.lineTo(-w, -w)
+        c.closePath()
+        c.fill()
+        c.fillStyle = '#ffffff'
+        c.beginPath()
+        c.moveTo(0, -rV * 0.62)
+        c.lineTo(w * 0.45, -w * 0.45)
+        c.lineTo(rH * 0.62, 0)
+        c.lineTo(w * 0.45, w * 0.45)
+        c.lineTo(0, rV * 0.62)
+        c.lineTo(-w * 0.45, w * 0.45)
+        c.lineTo(-rH * 0.62, 0)
+        c.lineTo(-w * 0.45, -w * 0.45)
+        c.closePath()
+        c.fill()
+      } else if (b.kind === 'auraUp') {
+        // Towering vertical spirit ignition flare in the new aura color
+        const h = 112 * b.scale * grow
+        const w = 15 * b.scale * (1 - u * 0.72)
+        const hCross = 52 * b.scale * grow
+        const colOut = b.color ?? '#7ee8ff'
+        const colMid = b.mid ?? '#a8f6ff'
+        const colCore = b.core ?? '#ffffff'
+
+        c.fillStyle = colOut
+        c.beginPath()
+        c.moveTo(0, -h)
+        c.lineTo(w, -w * 0.7)
+        c.lineTo(hCross, 0)
+        c.lineTo(w, w * 0.7)
+        c.lineTo(0, h * 0.42)
+        c.lineTo(-w, w * 0.7)
+        c.lineTo(-hCross, 0)
+        c.lineTo(-w, -w * 0.7)
+        c.closePath()
+        c.fill()
+
+        c.fillStyle = colMid
+        c.beginPath()
+        c.moveTo(0, -h * 0.8)
+        c.lineTo(w * 0.56, 0)
+        c.lineTo(0, h * 0.3)
+        c.lineTo(-w * 0.56, 0)
+        c.closePath()
+        c.fill()
+
+        c.fillStyle = colCore
+        c.fillRect(snap(-max(1.5, w * 0.22)), snap(-h * 0.68), snap(max(3, w * 0.44)), snap(h * 0.86))
       } else if (b.kind === 'guard') {
         const r = 24 * b.scale * grow
         const w = 5 * (1 - u * 0.7)
@@ -1458,5 +2119,178 @@ export class CombatVfx {
     this.drawStreaks(c, false)
     this.drawRings(c, false)
     this.drawBursts(c)
+  }
+
+  /** Drawn OVER the hunter for Long Sword layered pixel-art katana slash arcs & beams. */
+  drawHunterSlash(c: Context, f: Fight, p: Hunter, t: number) {
+    if (f.weapon !== 'longsword' || !f.action || f.life === 0) return
+    const { key, age, facing } = f.action
+    const pal = lsPalette(f.auraLevel)
+
+    if (key === 'overhead' && age >= 14 && age <= 31) {
+      const prog = clamp((age - 14) / 11, 0, 1)
+      const fade = clamp(1 - max(0, age - 23) / 8, 0, 1)
+      c.save()
+      c.translate(snap(p.x + facing * 10), snap(p.y - 54))
+      c.scale(facing, 1)
+      const aEnd = -PI * 0.74 + prog * (PI * 0.98)
+      const aStart = max(-PI * 0.82, aEnd - (0.92 + 0.36 * sin(prog * PI)))
+      drawKatanaCrescent(c, 0, 0, 128, 142, aStart, aEnd, 22, pal, fade, true, 20)
+      c.restore()
+      return
+    }
+
+    if (key === 'rising' && age >= 11 && age <= 28) {
+      const prog = clamp((age - 11) / 11, 0, 1)
+      const fade = clamp(1 - max(0, age - 20) / 8, 0, 1)
+      c.save()
+      c.translate(snap(p.x + facing * 12), snap(p.y - 56))
+      c.scale(facing, 1)
+      const aEnd = 0.44 - prog * (PI * 1.12)
+      const aStart = min(0.56, aEnd + (0.94 + 0.36 * sin(prog * PI)))
+      drawKatanaCrescent(c, 0, 0, 126, 146, aStart, aEnd, 22, pal, fade, true, 20)
+      c.restore()
+      return
+    }
+
+    if (key === 'airSlash' && age >= 7 && age <= 26) {
+      const prog = clamp((age - 7) / 12, 0, 1)
+      const fade = clamp(1 - max(0, age - 19) / 7, 0, 1)
+      c.save()
+      c.translate(snap(p.x + facing * 8), snap(p.y - 50))
+      c.scale(facing, 1)
+      const aEnd = -PI * 0.68 + prog * (PI * 1.12)
+      const aStart = max(-PI * 0.78, aEnd - (0.92 + 0.36 * sin(prog * PI)))
+      drawKatanaCrescent(c, 0, 0, 130, 124, aStart, aEnd, 21, pal, fade, true, 18)
+      c.restore()
+      return
+    }
+
+    if (key === 'thrust' && age >= 9 && age <= 22) {
+      const u = clamp((age - 9) / 13, 0, 1)
+      drawThrustLance(c, p.x, p.y, facing, u, pal)
+      return
+    }
+
+    if (key === 'fade' && age >= 13 && age <= 31) {
+      const prog = clamp((age - 13) / 12, 0, 1)
+      const fade = clamp(1 - max(0, age - 23) / 8, 0, 1)
+      c.save()
+      c.translate(snap(p.x + facing * 14), snap(p.y - 46))
+      c.scale(facing, 1)
+      c.rotate(-0.14)
+      const aEnd = -PI * 0.72 + prog * (PI * 1.06)
+      const aStart = max(-PI * 0.82, aEnd - (0.96 + 0.38 * sin(prog * PI)))
+      drawKatanaCrescent(c, 0, 0, 144, 44, aStart, aEnd, 20, pal, fade, true, 18)
+      c.restore()
+      return
+    }
+
+    if (key === 'spiritGP' && age >= 21 && age <= 36) {
+      const prog = clamp((age - 20) / 8, 0, 1)
+      const fade = clamp(1 - max(0, age - 28) / 8, 0, 1)
+      c.save()
+      c.translate(snap(p.x + facing * 8), snap(p.y - 44))
+      c.scale(facing, 1)
+      // Overhead-to-low-ground clockwise cleave locked to MHR ID 159 (#29 -> #31 -> #32 tip)
+      const aEnd = -PI * 0.62 + prog * (PI * 0.74)
+      const aStart = max(-PI * 0.88, aEnd - (1.02 + 0.36 * sin(prog * PI)))
+      drawKatanaCrescent(c, 0, 0, 108, 92, aStart, aEnd, 22, pal, fade, true, 18)
+      // Low ground-skimming wind-shear streak as the low crouch sweep finishes (#32)
+      if (age >= 26 && age <= 34) {
+        const gAlpha = sin(clamp((age - 26) / 8, 0, 1) * PI)
+        c.globalAlpha = 0.72 * gAlpha
+        c.fillStyle = pal.mid
+        c.fillRect(16, 33, 102, 4)
+        c.globalAlpha = 0.94 * gAlpha
+        c.fillStyle = pal.core
+        c.fillRect(30, 34, 90, 2)
+      }
+      c.restore()
+      return
+    }
+
+    if (key === 'spiritParry' && age >= 3 && age <= 20) {
+      const prog = clamp((age - 2) / 8, 0, 1)
+      const fade = clamp(1 - max(0, age - 12) / 8, 0, 1)
+      c.save()
+      c.translate(snap(p.x + facing * 10), snap(p.y - 44))
+      c.scale(facing, 1)
+      // Enhanced counter overhead-to-low-ground cleave crescent + cyan spirit slipstream
+      const aEnd = -PI * 0.64 + prog * (PI * 0.78)
+      const aStart = max(-PI * 0.92, aEnd - (1.12 + 0.4 * sin(prog * PI)))
+      drawTaperedCrescent(c, 0, 0, 122, 102, aStart, aEnd, 14, '#78fff8', 18, 0.58 * fade)
+      drawKatanaCrescent(c, 0, 0, 114, 96, aStart, aEnd, 26, pal, fade, true, 20)
+      if (age >= 8 && age <= 17) {
+        const gAlpha = sin(clamp((age - 8) / 9, 0, 1) * PI)
+        c.globalAlpha = 0.78 * gAlpha
+        c.fillStyle = '#78fff8'
+        c.fillRect(8, 32, 122, 6)
+        c.globalAlpha = 0.96 * gAlpha
+        c.fillStyle = '#ffffff'
+        c.fillRect(24, 34, 106, 2)
+      }
+      c.restore()
+      return
+    }
+
+    if (key === 'gpCounter') {
+      drawGpCounterCross(c, p.x, p.y, facing, age, pal)
+      return
+    }
+
+    if (key === 'airPlunge' && age >= 6) {
+      const shimmer = 0.72 + 0.24 * sin(t * 48)
+      c.save()
+      c.translate(snap(p.x + facing * 28), snap(p.y - 26))
+      c.scale(facing, 1)
+      // Vertical descent wind-shear ribbon around the diving tachi
+      c.globalAlpha = 0.55 * shimmer
+      c.fillStyle = '#78f2ff'
+      c.beginPath()
+      c.moveTo(0, 34)
+      c.lineTo(-22, -46)
+      c.lineTo(-14, -52)
+      c.lineTo(0, 18)
+      c.lineTo(14, -52)
+      c.lineTo(22, -46)
+      c.closePath()
+      c.fill()
+      c.globalAlpha = 0.78 * shimmer
+      c.fillStyle = pal.mid
+      c.beginPath()
+      c.moveTo(0, 26)
+      c.lineTo(-10, -34)
+      c.lineTo(0, 8)
+      c.lineTo(10, -34)
+      c.closePath()
+      c.fill()
+      c.restore()
+      return
+    }
+
+    if (key === 'airPlungeLand' && age <= 16) {
+      const prog = clamp((age + 2) / 10, 0, 1)
+      const fade = clamp(1 - max(0, age - 7) / 9, 0, 1)
+      c.save()
+      c.translate(snap(p.x + facing * 14), snap(p.y - 62))
+      c.scale(facing, 1)
+      // Towering vertical guillotine crescent slamming straight into the floor
+      const aEnd = -PI * 0.76 + prog * (PI * 0.98)
+      const aStart = max(-PI * 0.84, aEnd - (1.05 + 0.35 * sin(prog * PI)))
+      drawKatanaCrescent(c, 0, 0, 140, 162, aStart, aEnd, 28, pal, fade, true, 22)
+      // Vertical impact cleave seam at floor contact
+      if (age <= 11) {
+        const beamAlpha = clamp(1 - age / 11, 0, 1)
+        const bx = 56
+        c.globalAlpha = 0.75 * beamAlpha
+        c.fillStyle = pal.mid
+        c.fillRect(snap(bx - 5), -68, 10, 130)
+        c.globalAlpha = beamAlpha
+        c.fillStyle = pal.core
+        c.fillRect(snap(bx - 2), -82, 4, 144)
+      }
+      c.restore()
+    }
   }
 }

@@ -64,6 +64,7 @@ const bindings = Object.entries({
   slash: 'KeyJ',
   bash: 'KeyK',
   guard: 'KeyL',
+  special: 'KeyI',
 })
 let mask = 0
 async function hold(next) {
@@ -136,7 +137,7 @@ async function practiceHover() {
   await act('tab-3')
   await act('stage-' + rooms.findIndex((room) => room.id === '03-1'))
   await act('go')
-  for (const block of ['R127', 'RJ40', 'UX38', 'C2', '_25', 'D18']) {
+  for (const block of ['R127', 'RJ40', 'UX38', 'V2', '_25', 'D18']) {
     const frames = [...inputs(block)]
     await hold(frames[0])
     await pump(frames.length)
@@ -211,9 +212,9 @@ async function gamepadCheck() {
   assert.equal(await page.locator('#mhm-game').getAttribute('data-device'), 'pad')
   await pad([], 30, [0.82, 0])
   await pad([0], 30, [0.82, 0])
-  await pad([1], 23, [0.82, -0.81])
+  await pad([5], 23, [0.82, -0.81])
   assert.equal(await page.locator('.spent').count(), 1)
-  await pad([7], 6)
+  await pad([1], 6)
   await pad([], 18)
   assert.match(await page.locator('.instruction').textContent(), /立即下落/)
   await pad([13], 6)
@@ -230,11 +231,11 @@ async function gamepadCheck() {
   assert.equal(await page.locator('.timer span').textContent(), '00:00.00')
   // The finale starts with a ring and two available bugs.
   await pad([], 50, [1, 0])
-  await pad([0, 7], 5, [1, 0])
+  await pad([0, 4], 5, [1, 0])
   await pad([], 70, [1, 0])
   assert.match(await page.locator('.instruction').textContent(), /再按离环/)
   assert.equal(await page.locator('.spent').count(), 1)
-  await pad([7], 3, [1, 0])
+  await pad([4], 3, [1, 0])
   assert.doesNotMatch(await page.locator('.instruction').textContent(), /再按离环/)
   assert.equal(await page.locator('.available').count(), 2)
   await combatPad({ page, pad, act, expect, snapshot })

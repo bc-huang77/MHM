@@ -15,11 +15,12 @@ const heldLabels: Record<Action, string> = {
   down: '↓',
   jump: '跳跃',
   dash: '疾翔',
-  silk: '虫丝',
+  silk: '钩锁',
   roll: '翻滚',
   slash: '连斩',
   bash: '盾击',
   guard: '举盾',
+  special: '特技',
 }
 export class Hud {
   private battle?: BattleHud
@@ -98,7 +99,8 @@ export class Hud {
       this.root.querySelector('.held-keys')!.innerHTML = names
         .filter((k) => Key[k] & this.keys)
         .map((k) => {
-          const name = heldLabels[k]
+          const name =
+            k === 'roll' && (p.airborne || p.dash || p.hang > 0 || p.pendingHang) ? '悬停' : heldLabels[k]
           return name.length > 1 ? prompt('[' + k + '] ', this.device) + name : '<kbd>' + name + '</kbd>'
         })
         .join(' ')

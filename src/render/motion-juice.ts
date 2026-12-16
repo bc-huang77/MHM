@@ -2,14 +2,30 @@ import type { Hunter } from '../character/hunter.ts'
 import { clamp } from '../core/math.ts'
 import type { Signal } from '../core/trial.ts'
 import { floor } from '../levels/arenas.ts'
+import type { AuraLevel } from '../combat/actions.ts'
 import { frameOf, sheets, type Species } from '../combat/atlas.ts'
 import type { Beast } from '../combat/enemies.ts'
 import type { Fight } from '../combat/fight.ts'
+import { LS_STRIKES } from '../combat/ls-blade-points.ts'
 import type { Art, Context } from './assets.ts'
 
 const { sin, round, max, min, abs } = Math
 
 const WROGGI_RUN = frameOf('wroggi', 'run', 0)
+
+function lsGhostFilter(aura: AuraLevel) {
+  if (aura === 3) return 'sepia(1) hue-rotate(-42deg) saturate(4.2) brightness(1.35)'
+  if (aura === 2) return 'sepia(1) hue-rotate(8deg) saturate(3.2) brightness(1.5)'
+  if (aura === 1) return 'saturate(0.35) brightness(1.85) contrast(1.1)'
+  return 'sepia(1) hue-rotate(152deg) saturate(2.5) brightness(1.38)'
+}
+
+function auraRimColor(tier: number) {
+  if (tier >= 3) return '#ff4a38'
+  if (tier === 2) return '#ffd452'
+  if (tier === 1) return '#b8faff'
+  return '#78fff8'
+}
 
 export type ImpactKind = 'cut' | 'weak' | 'rupture' | 'break' | 'slain'
 
@@ -50,6 +66,7 @@ type HunterGhost = {
   age: number
   life: number
   filter: string
+  ls?: boolean
 }
 
 export type BeastTransform = {
@@ -92,6 +109,7 @@ export class MotionJuice {
   private hVs = 0
   private hJitter = 0
   private hGhostCd = 0
+  private hGhostCount = 0
 
   // Camera punch & dramatic contrast pop (purely visual)
   zoomPunch = 0
@@ -126,7 +144,7 @@ export class MotionJuice {
     this.beasts = new WeakMap<Beast, BeastState>()
     this.beastGhosts.length = 0
     this.hunterGhosts.length = 0
-    this.hS = this.hVs = this.hJitter = this.hGhostCd = 0
+    this.hS = this.hVs = this.hJitter = this.hGhostCd = this.hGhostCount = 0
     this.zoomPunch = this.kickX = this.kickY = this.dim = this.rimFlash = 0
     this.lastActionKey = undefined
     this.wasPlunging = false
@@ -230,6 +248,43 @@ export class MotionJuice {
       return
     }
 
+    if (type === 'spiritParry') {
+      this.hS = -0.11
+      this.hVs = -0.85
+      this.hJitter = max(this.hJitter, 5.5)
+      if (target) {
+        const st = this.getState(target)
+        st.s = -0.09
+        st.rx = dir * 7.5
+        st.jitter = max(st.jitter, 5.2)
+      }
+      if (!reduced) {
+        this.zoomPunch = max(this.zoomPunch, 0.042)
+        this.kickX += -p.face * 5.8
+        this.dim = max(this.dim, 0.42)
+        this.rimFlash = max(this.rimFlash, 0.95)
+        this.rimColor = '#78fff8'
+      }
+      return
+    }
+
+    if (type === 'auraUp') {
+      const tier = e.amount ?? f.auraLevel
+      this.hS = -0.055
+      this.hVs = -0.4
+      if (!reduced) {
+        this.zoomPunch = max(this.zoomPunch, 0.022 + tier * 0.004)
+        this.rimFlash = max(this.rimFlash, 0.82)
+        this.rimColor = auraRimColor(tier)
+      }
+      return
+    }
+
+    if (type === 'spiritGlint') {
+      this.hS = -0.035
+      return
+    }
+
     if (type === 'guard') {
       this.hS = 0.065
       this.hJitter = max(this.hJitter, 2.8)
@@ -278,12 +333,25 @@ export class MotionJuice {
 
     const actionKey = f.action?.key
     if (actionKey !== this.lastActionKey) {
+      this.hGhostCount = 0
+      this.hGhostCd = 0
       if (actionKey === 'counter') {
         this.hS = 0.11
         this.hVs = 0.7
       } else if (actionKey === 'reap') {
         this.hS = 0.09
         this.hVs = 0.5
+      } else if (actionKey === 'gpCounter') {
+        this.hS = 0.13
+        this.hVs = 0.85
+        if (!reduced) this.kickX += p.face * 6
+      } else if (actionKey === 'fade') {
+        this.hS = -0.1
+        this.hVs = -0.6
+      } else if (actionKey === 'airPlungeLand') {
+        this.hS = 0.16
+        this.hVs = 1.2
+        if (!reduced) this.kickY += 5.5
       }
     }
     if (this.wasPlunging && p.grounded) {
@@ -294,38 +362,81 @@ export class MotionJuice {
     this.wasPlunging = actionKey === 'plunge' && !p.grounded
     this.lastActionKey = actionKey
 
-    // Spawn hunter high-speed afterimage ghosts on counter / plunge / reap bursts
+    // Spawn hunter high-speed afterimage ghosts on burst actions
     this.hGhostCd -= step
-    if (
-      f.freeze <= 0 &&
-      f.action &&
-      (f.action.key === 'counter' || f.action.key === 'plunge' || f.action.key === 'reap') &&
-      this.hGhostCd <= 0
-    ) {
-      this.hGhostCd = 0.042
-      const sx = clamp(1 + this.hS, 0.86, 1.16)
-      const sy = clamp(1 / sx, 0.85, 1.15)
-      this.hunterGhosts.push({
-        pose: f.action.frame,
-        x: p.x,
-        y: p.y,
-        face: p.face,
-        sx,
-        sy,
-        age: 0,
-        life: 0.15,
-        filter:
-          f.action.key === 'counter'
-            ? 'sepia(1) hue-rotate(138deg) saturate(3.2) brightness(1.5)'
-            : 'sepia(1) hue-rotate(168deg) saturate(2.5) brightness(1.35)',
-      })
+    if (f.freeze <= 0 && f.action && this.hGhostCd <= 0) {
+      if (f.weapon === 'longsword') {
+        const a = f.action
+        let cd = 0
+        let life = 0.15
+        let cap = 0
+        if (a.key === 'gpCounter' && a.age >= 4 && a.age <= 28) {
+          cd = 0.032
+          life = 0.16
+          cap = 3
+        } else if (a.key === 'spiritParry' && a.age >= 3 && a.age <= 18) {
+          cd = 0.036
+          life = 0.15
+          cap = 2
+        } else if (a.key === 'fade' && a.age >= 10 && a.age <= 28) {
+          cd = 0.042
+          life = 0.15
+          cap = 2
+        } else if (a.key === 'airPlunge' && !p.grounded && a.age >= 6) {
+          cd = 0.045
+          life = 0.13
+          cap = 99
+        }
+        if (cd > 0 && this.hGhostCount < cap) {
+          this.hGhostCd = cd
+          this.hGhostCount++
+          const sx = clamp(1 + this.hS, 0.86, 1.16)
+          const sy = clamp(1 / sx, 0.85, 1.15)
+          this.hunterGhosts.push({
+            pose: a.frame,
+            x: p.x,
+            y: p.y,
+            face: p.face,
+            sx,
+            sy,
+            age: 0,
+            life,
+            filter: lsGhostFilter(f.auraLevel),
+            ls: true,
+          })
+        }
+      } else if (f.action.key === 'counter' || f.action.key === 'plunge' || f.action.key === 'reap') {
+        this.hGhostCd = 0.042
+        const sx = clamp(1 + this.hS, 0.86, 1.16)
+        const sy = clamp(1 / sx, 0.85, 1.15)
+        this.hunterGhosts.push({
+          pose: f.action.frame,
+          x: p.x,
+          y: p.y,
+          face: p.face,
+          sx,
+          sy,
+          age: 0,
+          life: 0.15,
+          filter:
+            f.action.key === 'counter'
+              ? 'sepia(1) hue-rotate(138deg) saturate(3.2) brightness(1.5)'
+              : 'sepia(1) hue-rotate(168deg) saturate(2.5) brightness(1.35)',
+        })
+      }
     }
 
     // Update beast springs, landing thumps, foot-plant settle & burst afterimages
     for (const e of f.enemies) {
       if (!e.hp && e.age >= e.duration && !e.boss) continue
       const st = this.getState(e)
-      ;[st.s, st.vs] = stepSpring(st.s, st.vs, e.boss ? 210 : 270, e.boss ? 18 : 21, step)
+      ;[st.s, st.vs] = stepSpring(
+        st.s,
+        st.vs,
+        e.boss || e.dummy ? 210 : 270,
+        e.boss || e.dummy ? 18 : 21,
+        step,
+      )
       ;[st.rx, st.vrx] = stepSpring(st.rx, st.vrx, 260, 22, step)
       if (f.freeze <= 0) st.jitter *= Math.exp(-step * 28)
       if (st.jitter < 0.15) st.jitter = 0
@@ -356,6 +467,19 @@ export class MotionJuice {
         }
       }
 
+      // Toadversary mechanical stomp impact compression
+      if (e.dummy && e.phase === 'strike' && e.attack === 'stomp') {
+        const slammed = e.fraction >= 0.16
+        if (slammed && !st.wasCrashed) {
+          st.s = 0.095
+          st.vs = 0.85
+          if (!reduced) this.kickY += 3.8
+        }
+        st.wasCrashed = slammed
+      } else if (e.dummy) {
+        st.wasCrashed = false
+      }
+
       // High-speed afterimage ghosts during burst strike frames ONLY
       st.ghostCd -= step
       if (f.freeze <= 0 && e.hp > 0 && st.ghostCd <= 0) {
@@ -368,7 +492,13 @@ export class MotionJuice {
               (e.attack === 'pounce' && u > 0.1 && u < 0.78))) ||
             (e.enraged && e.phase === 'chase' && frame >= WROGGI_RUN && frame < WROGGI_RUN + 12))
         const isJagrasBurst =
-          !e.boss && !e.flying && e.phase === 'strike' && e.attack === 'bite' && u > 0.12 && u < 0.76
+          !e.boss &&
+          !e.flying &&
+          !e.dummy &&
+          e.phase === 'strike' &&
+          e.attack === 'bite' &&
+          u > 0.12 &&
+          u < 0.76
 
         if (isWroggiBurst || isJagrasBurst) {
           st.ghostCd = e.enraged && e.phase === 'chase' ? 0.095 : 0.044
@@ -398,7 +528,7 @@ export class MotionJuice {
       st.lastFrame = frame
       st.lastPhase = e.phase
       st.wasAirborne = airborne
-      st.wasCrashed = crashed
+      if (!e.dummy) st.wasCrashed = crashed
     }
 
     for (const g of this.beastGhosts) g.age += step
@@ -485,25 +615,40 @@ export class MotionJuice {
   drawHunterGhosts(c: Context, art: Art) {
     for (const g of this.hunterGhosts) {
       const u = clamp(g.age / g.life, 0, 1)
-      const alpha = (1 - u) * (1 - u) * 0.38
+      const alpha = (1 - u) * (1 - u) * (g.ls ? 0.42 : 0.38)
       if (alpha <= 0.02) continue
       c.save()
       c.translate(round(g.x), round(g.y))
-      c.scale(1.375 * g.face * g.sx, 1.375 * g.sy)
       c.globalAlpha = alpha
       c.imageSmoothingEnabled = false
       c.filter = g.filter
-      c.drawImage(
-        art.strikes,
-        192 * (g.pose % 12),
-        152 * Math.floor(g.pose / 12),
-        192,
-        152,
-        -80,
-        -132,
-        192,
-        152,
-      )
+      if (g.ls) {
+        c.scale(g.face * g.sx, g.sy)
+        c.drawImage(
+          art.lsStrikes,
+          LS_STRIKES.width * (g.pose % LS_STRIKES.columns),
+          LS_STRIKES.height * Math.floor(g.pose / LS_STRIKES.columns),
+          LS_STRIKES.width,
+          LS_STRIKES.height,
+          -LS_STRIKES.footX,
+          -LS_STRIKES.footY,
+          LS_STRIKES.width,
+          LS_STRIKES.height,
+        )
+      } else {
+        c.scale(1.375 * g.face * g.sx, 1.375 * g.sy)
+        c.drawImage(
+          art.strikes,
+          192 * (g.pose % 12),
+          152 * Math.floor(g.pose / 12),
+          192,
+          152,
+          -80,
+          -132,
+          192,
+          152,
+        )
+      }
       c.restore()
     }
   }
@@ -511,15 +656,16 @@ export class MotionJuice {
   drawPredatorGlint(c: Context, e: Beast, intensity: number) {
     if (intensity <= 0.04) return
     const h = e.head
-    const gx = round(h.x + e.face * (e.boss ? 10 : 6))
-    const gy = round(h.y - (e.boss ? 4 : 2))
-    const r = (e.boss ? 24 : 16) * (0.65 + 0.45 * intensity)
+    const gx = round(h.x + e.face * (e.boss || e.dummy ? 10 : 6))
+    const gy = round(h.y - (e.boss || e.dummy ? 4 : 2))
+    const r = (e.boss || e.dummy ? 22 : 16) * (0.65 + 0.45 * intensity)
     const w = max(2, round(4 * intensity))
     const toxic = e.attack === 'dart'
+    const water = e.attack === 'spout'
     c.save()
     c.translate(gx, gy)
     c.globalAlpha = min(1, intensity * 1.1)
-    c.fillStyle = toxic ? '#e04cff' : '#ff4530'
+    c.fillStyle = water ? '#38d2ff' : toxic ? '#e04cff' : '#ff4530'
     c.beginPath()
     c.moveTo(0, -r)
     c.lineTo(w, -w)
@@ -532,7 +678,7 @@ export class MotionJuice {
     c.closePath()
     c.fill()
 
-    c.fillStyle = toxic ? '#ffd6ff' : '#ffe885'
+    c.fillStyle = water ? '#d4ffff' : toxic ? '#ffd6ff' : '#ffe885'
     c.beginPath()
     c.moveTo(0, -r * 0.62)
     c.lineTo(w * 0.5, -w * 0.5)

@@ -46,7 +46,9 @@ export class Dart {
   }
   deflect() {
     this.returned = true
-    this.aim(this.owner.x, this.owner.y, 684)
+    const tx = this.owner.dummy ? this.owner.torso.x : this.owner.x
+    const ty = this.owner.dummy ? this.owner.torso.y : this.owner.y
+    this.aim(tx, ty, 684)
   }
   advance() {
     this.age++

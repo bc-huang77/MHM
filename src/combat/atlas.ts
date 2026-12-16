@@ -1,3 +1,5 @@
+import { toadversarySheet } from './toadversary-points.ts'
+
 // Each row sequence is packed without gaps. The offline mesh renderer also reads this file.
 // x and y are the joint origin in logical units. w and h are actual atlas pixels.
 export const sheets = {
@@ -44,11 +46,12 @@ export const sheets = {
     columns: 8,
     clips: { idle: 16, crouch: 10, spit: 7, settle: 10, stagger: 7, down: 8 },
   },
+  toadversary: toadversarySheet,
 } as const
 export type Species = keyof typeof sheets
-export type Clip = keyof typeof sheets.wroggi.clips
+export type Clip = { [K in Species]: keyof (typeof sheets)[K]['clips'] }[Species]
 
-function ranges(sheet: (typeof sheets)[Species]) {
+function ranges(sheet: { clips: Record<string, number> }) {
   const result = new Map<string, { start: number; length: number }>()
   let start = 0
   for (const [clip, length] of Object.entries(sheet.clips)) {
@@ -57,10 +60,11 @@ function ranges(sheet: (typeof sheets)[Species]) {
   }
   return result
 }
-const offsets = {
+const offsets: Record<Species, Map<string, { start: number; length: number }>> = {
   jagras: ranges(sheets.jagras),
   remobra: ranges(sheets.remobra),
   wroggi: ranges(sheets.wroggi),
+  toadversary: ranges(sheets.toadversary),
 }
 export function frameOf(kind: Species, clip: Clip, u: number) {
   const range = offsets[kind].get(clip)

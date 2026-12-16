@@ -23,4 +23,14 @@ export const arenas: Arena[] = [
     spawn: point(234, floor),
     platforms: [ground(0, floor, 1280)],
   },
+  {
+    id: 'B-0',
+    rank: 6,
+    arena: 'training',
+    title: '修炼场',
+    lesson: '机关河童蛙木桩测试',
+    tip: '自由测试单手剑与太刀连段。可切换机关蛙模式：静止、低头（头部弱点）、近战砸地（练刚气刃GP/精防）与吐弹（练弹反）。',
+    spawn: point(340, floor),
+    platforms: [ground(0, floor, 1280)],
+  },
 ]
